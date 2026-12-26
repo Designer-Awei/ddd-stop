@@ -9,7 +9,7 @@ import re
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / 'dist'
-NAME = '倒倒倒停-V9'
+NAME = '倒倒倒停-V10'
 LIMIT = 10_000_000
 
 def source(path):
@@ -90,7 +90,7 @@ import('parking/main.mjs').catch(err=>{
         raise ValueError('Game must be smaller than 10,000,000 bytes')
     target=ROOT/(NAME+'.html')
     target.write_bytes(data)
-    note="""《倒倒倒！停！》 V9
+    note="""《倒倒倒！停！》 V10
 请先解压，再双击同目录的 HTML，用新版 Chrome 或 Edge 打开。游戏资源均已内置。
 首次进入可试听口令或直接用触控。默认中文，点 English 可切换界面和内置口令。
 中文口令为「往左、往右、倒、前进」，英文为 left、right、back、forward。无需先录制声音。
@@ -103,7 +103,7 @@ import('parking/main.mjs').catch(err=>{
 选择「触控」即可直接玩。方向键 ↓ 倒车，↑ 前进，← → 转向，松开刹车。C 切换视角，R 重新开始。
 使用声控时请允许麦克风访问，先保持安静 1 秒。环境音也会踩油门，想停车就安静。
 车尾在目标范围内停稳 1.3 秒即结算。车外视角可用 WASD 移动指挥员，空格跳跃。
-选「跟车」可以看到倒车轨迹，选「座舱」可以看后方影像。积分和训练数据仅保存在当前浏览器中。
+选「跟车」可以看到倒车轨迹，选「座舱」可以看后方影像。积分、关卡和设置通过版本化存档在当前宿主本地保存；没有跨平台账号同步。
 如果浏览器禁止本地文件访问麦克风，请尝试触控或从本机 HTTP 服务打开文件。
 
 Open the HTML in a modern browser and select English. No recording or account is required.
@@ -124,7 +124,7 @@ Stop close to the wall in reverse for 1.3 seconds.
         raise ValueError('Download exceeds the size limit')
     info={'dist':size,'files':len(runtime),'standalone':len(data),'archive':archive.stat().st_size,'unpacked':extracted,'limitExclusive':LIMIT,
           'sha256':{p.name:sha256(p.read_bytes()).hexdigest() for p in (target,archive)}}
-    (ROOT/'docs'/'release-v9.json').write_text(json.dumps(info,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    (ROOT/'docs'/'release-v10.json').write_text(json.dumps(info,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(json.dumps(info,ensure_ascii=False,indent=2))
 
 if __name__=='__main__':

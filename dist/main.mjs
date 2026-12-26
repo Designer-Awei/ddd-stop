@@ -1,3 +1,4 @@
+import {store} from './save-store.mjs';
 import {altitude,offsetPoint} from './road.mjs';
 import {tr,locale,bindLabels,setLocale} from './i18n.mjs';
 import {walkGuide,aimAtBay} from './guide.mjs';
@@ -10,13 +11,26 @@ import {PackVoice,words} from './command-pack.mjs';
 import {samplePlayer} from './voice-samples.mjs';
 bindLabels();
 const $=id=>document.getElementById(id), app=$('game'), overlay=$('overlay'), modal=$('modal');
+// A persistent, non-modal failure notice avoids pretending that progress was saved.
+const saveNotice=document.createElement('div');
+saveNotice.id='saveNotice';saveNotice.setAttribute('role','status');saveNotice.hidden=true;
+document.body.append(saveNotice);
+function refreshSaveNotice(){
+ const st=store.status();
+ saveNotice.hidden=st.errors.length===0&&st.pending===0;
+ saveNotice.dataset.pending=String(st.errors.length===0);
+ saveNotice.textContent=st.errors.length?(locale==='en'?'Progress not saved. Keep this session open; check storage.':'进度尚未保存，请保留当前页面并检查存储权限。'):(locale==='en'?'Saving progress…':'正在保存进度…');
+ saveNotice.title=st.errors.join('\n');
+}
+store.subscribe(refreshSaveNotice);
+
 let progress={coins:0,owned:[0],selected:0,best:{},cleared:{},wins:0,streak:0,bestStreak:0,medals:[],daily:''};
 const natural=n=>Math.max(0,Math.floor(Number(n)||0));
 const clearedCount=()=>Object.keys(progress.cleared).length;
 // A stage key may be much larger than an array index. Keep only stages played.
 // Old six-position arrays can be migrated without losing purchases or cleared flags.
 try{
- const v=JSON.parse(localStorage.getItem('dao-parking-v1')||'null');
+ const v=JSON.parse(store.getItem('dao-parking-v1')||'null');
  if(v&&Array.isArray(v.owned)){
   const p=progress;
   for(const key of ['coins','wins','streak','bestStreak'])p[key]=natural(v[key]);
@@ -36,7 +50,7 @@ const grade=n=>n>=900?'S+':n>=800?'S':n>=650?'A':n>=450?'B':'C';
 const localDay=()=>{let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 function daily(){let date=localDay(),t=Number(date.replaceAll('-',''));return {date,level:(t*37+17)%997,target:650+50*(t%3),reward:80};}
 const medals=[{id:'first',title:'初次入库',desc:'成功停车 1 次',goal:1,reward:25,val:()=>progress.wins},{id:'three',title:'全天候车手',desc:'通过任意 3 个关卡',goal:3,reward:70,val:()=>clearedCount()},{id:'six',title:'职业代泊员',desc:'通过任意 6 个关卡',goal:6,reward:180,val:()=>clearedCount()},{id:'perfect',title:'毫米级神手',desc:'任意关卡达到 900 分',goal:900,reward:100,val:()=>Object.values(progress.best).reduce((m,n)=>Math.max(m,n),0)}];
-function save(){try{localStorage.setItem('dao-parking-v1',JSON.stringify(progress));}catch{}}
+function save(){try{store.setItem('dao-parking-v1',JSON.stringify(progress));}catch{}}
 let micSensitivity=1;let level=0,s, renderer, running=false, paused=false, modalType='welcome', mode='mic', power=.32, touchGas=false, shoutTill=0, manualDir=0, keyDir=0, keys=new Set(), volume=0,micLevel=0, micStatus=tr('等待开启'), micStream=null,audioContext=null,analyser=null,buffer=null,micCal=0,baseline=.012,recording=false,recognizer=null,speechOn=false,speechDir=0,speechUntil=0,speechLast='',speechLastTime=0,peak=0,lastPeak=0, replay=null,resultTimer=0, resultPaid=false, elapsedDraw=0,last=performance.now(), lastUI=0, toastUntil=0, audioRequest=0, waveData=new Float32Array(50);
 let joystick={x:0,y:0},jumpHeld=false,jumpQueued=false,lookDX=0,lookDY=0,walkPointer=null,lookPointer=null;
 let gasHeld=false,steerHeld=new Map(),heldEpoch=0;
@@ -44,7 +58,7 @@ function syncDriveHeld(){manualDir=[...steerHeld.values()].at(-1)||0;touchGas=mo
 function resetDriveHeld(){heldEpoch++;gasHeld=false;steerHeld.clear();touchGas=false;manualDir=0;document.querySelectorAll('.steer.pressed,.gas.pressed').forEach(el=>el.classList.remove('pressed'));}
 let trialCar=-1;
 let uiScreen='lobby',viewedCar=progress.selected,viewManual=false,initialView=innerWidth<innerHeight?2:0,lobbyAngle=.985,showroomDrag=null,showroomMoved=0,starting=false,settingsOpen=false;
-try{let opts=JSON.parse(localStorage.getItem('dao-ui-v6')||'{}');if(opts.mode==='touch'||opts.mode==='mic')mode=opts.mode;micSensitivity=clamp(Number(opts.sensitivity)||1,.5,1.8);power=clamp(Number(opts.power)||.32,.08,1);level=stageIndex(opts.level);if([0,1,2].includes(opts.view))initialView=opts.view;viewManual=opts.viewManual===true;}catch{}
+try{let opts=JSON.parse(store.getItem('dao-ui-v6')||'{}');if(opts.mode==='touch'||opts.mode==='mic')mode=opts.mode;micSensitivity=clamp(Number(opts.sensitivity)||1,.5,1.8);power=clamp(Number(opts.power)||.32,.08,1);level=stageIndex(opts.level);if([0,1,2].includes(opts.view))initialView=opts.view;viewManual=opts.viewManual===true;}catch{}
 const sharedStage=parseStageNumber(new URL(location.href).searchParams.get('stage')||'');
 if(sharedStage!==null)level=sharedStage;
 function saveUI(){
@@ -54,13 +68,13 @@ function saveUI(){
    if(url.searchParams.get('stage')!==num){url.searchParams.set('stage',num);history.replaceState(history.state,'',url);}
   }catch{}
  }
- try{localStorage.setItem('dao-ui-v6',JSON.stringify({mode,sensitivity:micSensitivity,power,level,view:initialView,viewManual}));}catch{}}
+ try{store.setItem('dao-ui-v6',JSON.stringify({mode,sensitivity:micSensitivity,power,level,view:initialView,viewManual}));}catch{}}
 let gear='R',voiceDir=0,voiceModel=null,cal=null,voiceTest=false,featureAt=0,featureNode=null,featureActive=false,earlyCandidate=null,earlyCount=0,earlyApplied=null,lastVoice=tr('方向待命'),limitNotified=0,rtVoice=null,rtModel=null,rtReceived=-Infinity,rawVoice=false,rtPhase='quiet',rawQuietAt=-Infinity,workletCutoff=-Infinity;
-try{let model=JSON.parse(localStorage.getItem('dao-voice-v2')||'null');if(validModel(model))voiceModel=model;}catch{}
+try{let model=JSON.parse(store.getItem('dao-voice-v2')||'null');if(validModel(model))voiceModel=model;}catch{}
 let firstVisit=!voiceModel,profile=voiceModel?'personal':locale,cfg=tuning({gain:micSensitivity});
 try{
- firstVisit=firstVisit&&!['dao-first-v1','dao-parking-v1','dao-ui-v6','dao-drive-v1'].some(key=>localStorage.getItem(key));
- const saved=JSON.parse(localStorage.getItem('dao-drive-v1')||'null');
+ firstVisit=firstVisit&&!['dao-first-v1','dao-parking-v1','dao-ui-v6','dao-drive-v1'].some(key=>store.getItem(key));
+ const saved=JSON.parse(store.getItem('dao-drive-v1')||'null');
  if(saved){cfg=tuning(saved);if(['zh','en'].includes(saved.profile)||saved.profile==='personal'&&voiceModel)profile=saved.profile;}
 }catch{}
 micSensitivity=cfg.gain;
@@ -75,7 +89,7 @@ let captureSession=0,lastSession=-1,lastGate=0,featurePacked=true,practice='',pr
 let soundPending=false,override=false,calibration=[],lastInstruction=null;
 function saveTuning(){
  micSensitivity=cfg.gain;
- try{localStorage.setItem('dao-drive-v1',JSON.stringify({...cfg,profile}));}catch{}
+ try{store.setItem('dao-drive-v1',JSON.stringify({...cfg,profile}));}catch{}
  saveUI();
 }
 function choosePack(value){
@@ -130,7 +144,7 @@ function ensureRealtime(){
  rtVoice=typeof model==='string'?new PackVoice(model,hooks):new RealtimeVoice(model,hooks);
  return rtVoice;
 }
-const segmenter=new Segmenter(frames=>{if(cal?.recording){cal.recording=false;let task=cal.tasks[cal.index];if(!task)return;(cal.samples[task.id]??=[]).push(frames);cal.index++;if(cal.index>=cal.tasks.length){let model=train(cal.samples);if(model&&validModel(model)){voiceModel=model;choosePack('personal');try{localStorage.setItem('dao-voice-v2',JSON.stringify(model));}catch{}cal=null;voiceTest=true;let bad=['left','right'].some(id=>model.quality[id]<.06);showVoicePanel(bad?tr('左右读音的样本较接近；先试说，必要时单独重录左右。'):tr('训练完成，试说四种指令检验效果。'));}else{cal=null;showVoicePanel(tr('样本不足，请重新训练。'));}}else showVoicePanel(tr('录制成功，继续下一条。'));}});
+const segmenter=new Segmenter(frames=>{if(cal?.recording){cal.recording=false;let task=cal.tasks[cal.index];if(!task)return;(cal.samples[task.id]??=[]).push(frames);cal.index++;if(cal.index>=cal.tasks.length){let model=train(cal.samples);if(model&&validModel(model)){voiceModel=model;choosePack('personal');try{store.setItem('dao-voice-v2',JSON.stringify(model));}catch{}cal=null;voiceTest=true;let bad=['left','right'].some(id=>model.quality[id]<.06);showVoicePanel(bad?tr('左右读音的样本较接近；先试说，必要时单独重录左右。'):tr('训练完成，试说四种指令检验效果。'));}else{cal=null;showVoicePanel(tr('样本不足，请重新训练。'));}}else showVoicePanel(tr('录制成功，继续下一条。'));}});
 function wantsFeatures(){
  return !!(recording&&!document.hidden&&(cal?.recording||voiceTest||!override&&!manualDir&&!keyDir&&!paused&&running&&!modalType&&s?.status==='running'));
 }
@@ -854,7 +868,7 @@ function switchLanguage(lesson){
 }
 function leaveLesson(where){
  if(modalType!=='lesson')return;
- try{localStorage.setItem('dao-first-v1','1');}catch{}
+ try{store.setItem('dao-first-v1','1');}catch{}
  voiceTest=false;practice='';player.stop();
  if(where==='lobby'&&!hadMic||where==='touch'||soundPending)disableMic();
  resetVoiceSegment();resume();

@@ -1,3 +1,5 @@
+import {finish as scanned,metricUV,wear} from './materials.mjs';
+import {trafficFaces} from './traffic.mjs';
 import * as T from './vendor/three.module.min.js';
 import {surface,roadGrade} from './road.mjs';
 import {buildDistrict} from './city.mjs';
@@ -23,9 +25,10 @@ function kit(level){
  const matter=(c,rough=.74,metal=.055)=>once('m'+c+','+rough+','+metal,()=>new T.MeshStandardMaterial({color:c,roughness:rough,metalness:metal}));
  const luminous=(c,power=1)=>once('l'+c+','+power,()=>new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(power)}));
  function place(p,g,m,x,y,z,ry=0,cast=false){
-  const o=new T.Mesh(g,typeof m==='number'?matter(m):m);o.position.set(x,y,z);o.rotation.y=ry;
+  const o=new T.Mesh(metricUV(g,m,x,y,z),typeof m==='number'?matter(m):m);o.position.set(x,y,z);o.rotation.y=ry;
   o.castShadow=cast;o.receiveShadow=true;p.add(o);return o;
  }
+ const finish=(type,tint=0xffffff)=>once('scan'+type+tint,()=>scanned(type,tint));
  const box=(p,m,w,h,d,...args)=>place(p,new T.BoxGeometry(w,h,d),m,...args);
  const plate=(p,m,w,h,...args)=>place(p,new T.PlaneGeometry(w,h),m,...args);
  function pipe(p,m,a,b,r,n=8){
@@ -56,13 +59,13 @@ function kit(level){
   });
   const o=plate(p,m,w,d,x,y,z);o.rotation.set(-PI/2,angle,0,'YXZ');return o;
  }
- return {box,pipe,place,plate,sign,pool,rng,once,matter,luminous};
+ return {box,pipe,place,plate,sign,pool,rng,once,matter,luminous,finish};
 }
 
 function parkingGarage(p,L,K){
  const {box,pipe,sign,pool,rng,luminous,matter}=K;
  const top=3.82,side=L.side,accent=L.accent,code='B'+Math.abs(L.floor);
- const snow=0xe7e6d8,wall=0x969da0,steel=0x314050,rubber=0x202a38;
+ const snow=0xe7e6d8,wall=K.finish('form',0xd0dcee),steel=K.finish('zinc',0x506579),rubber=0x202a38;
  const white=luminous(0xe4ffff,2.35),amber=luminous(0xffce70,1.5);
  const zone='#'+accent.toString(16).padStart(6,'0');
  const overhead=new T.Group();
@@ -92,7 +95,7 @@ function parkingGarage(p,L,K){
  }
  for(const b of L.obstacles.filter(o=>o.pillar)){
   const {x,z}=b;
-  box(p,0xb1b4ae,.65,top,.65,x,top/2,z,0,true);
+  box(p,wall,.65,top,.65,x,top/2,z,0,true);
   box(p,accent,.66,1.62,.66,x,1.32,z);
   box(p,rubber,.69,.46,.69,x,.23,z);
   box(p,snow,.67,.055,.67,x,.59,z);
@@ -140,7 +143,7 @@ function singleLane(p,L,K){
  const {box,pipe,sign,luminous,rng,pool,matter}=K;
  const colors=[0xd6b88e,0xa6a697,0xc48365,0xd4cbbc,0x88a0a3,0x89969a];
  const accents=[0x985337,0x125e6a,0xa4703b,0x404f5e];
- const cement=0x8f908c,trim=0x404c52,metal=matter(0x667277,.5,.52),yellow=0xfcc649;
+ const cement=K.finish('form',0xc6ccd4),trim=0x404c52,metal=K.finish('zinc',0x879698),yellow=0xfcc649;
  const glass=matter(L.theme===1?0x203a58:0x2c4658,.24,.62),bulb=luminous(0xffeab6,1.5);
  for(const d of [-1,1]){
   const side=L.side*d,rot=-d*PI/2;
@@ -157,7 +160,7 @@ function singleLane(p,L,K){
    const color=colors[Math.floor(rng()*colors.length)],accent=accents[Math.floor(rng()*accents.length)];
    const floors=2+Math.floor(rng()*3),H=floors*2.82+.67;
    const x=out(2.7);
-   box(p,color,4.7,H,width-.075,x,H*.5,z,0,true);
+   box(p,K.finish('form',color),4.7,H,width-.075,x,H*.5,z,0,true);
    box(p,trim,4.94,.18,width+.03,x,H,z);
    box(p,color,3.5,.84,width*.54,x,H+.39,z);
    const door=rng()<.58?0x667079:0x607479;
@@ -214,7 +217,7 @@ function singleLane(p,L,K){
 }
 function rooftop(p,L,K){
  const {box,pipe,sign,luminous,matter}=K;
- const steel=matter(0x637483,.42,.55),dull=0x637281,ivory=0xd9d5c6,w=L.side;
+ const steel=K.finish('zinc',0x88969f),dull=K.finish('form',0x9db1c0),ivory=K.finish('form',0xf5f7ff),w=L.side;
 
  // The perimeter projects above the safety wall. The surrounding buildings
  // extend all the way to street level below this slab.
@@ -236,7 +239,7 @@ function rooftop(p,L,K){
  for(let x=-w;x<w;x+=1.45)box(p,dull,.075,1.3,.075,x,.65,16.75);
  for(const y of [.68,1.26])pipe(p,steel,[-w,y,16.75],[w,y,16.75],.048);
  const x=-w+1.75;
- box(p,0xa6a7a4,4.08,3.08,3.8,x,1.54,-2.95);
+ box(p,K.finish('rib',0xd6dde8),4.08,3.08,3.8,x,1.54,-2.95);
  box(p,0x2c4357,4.36,.26,4,x,3.08,-2.95);
  box(p,0x486275,3.61,.21,3.66,x,3.37,-2.95);
  sign(p,L.floor+'F    LIFT',null,2.63,.55,x,2.66,-1.04,0,'#2a4756');
@@ -255,7 +258,10 @@ function strip(p,L,m,start,end,x0,x1,y0,y1=y0){
   const z=start+(end-start)*i/steps;
   const a=surface(L,x0,z,y0),b=surface(L,x1,z,y1);
   pos.push(a.x,a.y,a.z,b.x,b.y,b.z);
-  uv.push(0,z/5,Math.max(.3,Math.abs(x1-x0)/5),z/5);
+  const tile=m.userData.metres;
+  if(m.userData.wear)uv.push(0,z/14,1,z/14);
+  else if(tile)uv.push(0,z/tile,Math.hypot(x1-x0,y1-y0)/tile,z/tile);
+  else uv.push(0,z/24,Math.max(.3,Math.abs(x1-x0)/16),z/24);
   const j=2*i;if(i)ix.push(j-2,j,j-1,j-1,j,j+1);
  }
  const g=new T.BufferGeometry();
@@ -267,19 +273,20 @@ function strip(p,L,m,start,end,x0,x1,y0,y1=y0){
 function spiral(staticGroup,L,K,deck){
  const r=L.ramp,s=L.side,radius=r.radius,h=r.height,center=1/r.k;
  const {box,pipe,sign,matter,luminous,place,once}=K;
- const concrete=matter(0x979e9d),paint=matter(0xffc353,.51),ivory=matter(0xececd8);
- const dark=matter(0x344457),shadow=matter(0x485460),rail=matter(0x50606a,.36,.58);
+ const concrete=K.finish('form',0xe2e8ed),paint=matter(0xffc353,.51),ivory=matter(0xececd8);
+ const dark=K.finish('rib',0x8396a9),shadow=matter(0x364451),rail=K.finish('zinc',0x92a1ac);
  const led=luminous(0xffd464,1.47),mint=luminous(0x51ebcf,1.55);
- const cavity=matter(0x6e777a);cavity.side=T.DoubleSide;
+ const cavity=K.finish('form',0xb3bdc6);cavity.side=T.DoubleSide;
+ const weather=wear(L);
  const decks=[],{span,stations,posts:helixFrameCount}=helixFrame(L),{street}=districtPlan(L);
  const dir=Math.sign(r.k);
  // A foundation, a lift tower and horizontal floor plates. There is no
  // second wrapping road underneath the tangent or floating in the light well.
- const core=radius*.37,outer=radius+s+1.35;
+ const core=radius*.37,outer=radius+s+1.04;
  const roof=(Math.ceil(r.turns)+.95)*h;
  const topMask=matter(0x3b5060),bearing=matter(0x273240);
- const cap=matter(0x6f7c83,.81);
- const finish=matter(0x536874,.71);
+ const cap=K.finish('form',0xacb6c3);
+ const finish=K.finish('zinc',0x657587);
  function disk(p,rad,thick,y,m){
   return place(p,new T.CylinderGeometry(rad,rad,thick,96),m,center,y-thick*.5,r.flat);
  }
@@ -334,17 +341,16 @@ function spiral(staticGroup,L,K,deck){
    const o=new T.Group();o.position.set(u.x,y+.035,u.z);o.rotation.y=u.h;staticGroup.add(o);
    const body=[0x2f5263,0x9bacae,0x813c3b,0x3b537a][(i+L.floor)%4];
    for(const q of [-1,1])box(o,concrete,4.43,.01,.07,0,0,q*1.43);
-   box(o,bearing,4.56,.07,2.1,0,.034,0);
-   box(o,rail,4.03,.32,1.70,0,.19,0);
-   box(o,body,4.21,.58,1.76,0,.616,0);
-   box(o,bearing,2.54,.42,1.61,.08,.971,0);
-   box(o,body,1.87,.16,1.56,.1,1.195,0);
-   for(const q of [-1,1]){
-    const shade=box(o,dark,.51,.073,1.58,.08+q*1.05,1.11,0);
-    shade.rotation.z=-q*.69;
-    box(o,ivory,.14,.106,.41,-2.081,.732,q*.61);
-    box(o,0xc24c3c,.14,.137,.39,2.081,.716,q*.64);
-   }
+   // Batched, rounded parked cars: same low-cost silhouette as city traffic.
+   box(o,bearing,4.56,.025,2.05,0,.012,0);
+   const vertices=[],colors=[],indices=[],tint=new T.Color();
+   trafficFaces((pts,c,brightness)=>{
+    tint.setHex(c).multiplyScalar(brightness);const at=vertices.length/3;
+    for(const p of pts){vertices.push(...p);colors.push(tint.r,tint.g,tint.b);}
+    for(let k=2;k<pts.length;k++)indices.push(at,at+k-1,at+k);
+   },[0,.03,0],Math.PI/2,body,L.theme===1);
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();
+   const mesh=new T.Mesh(g,once('parkedCarMaterial',()=>new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:T.DoubleSide})));o.add(mesh);
   }
   // The parking structure has aligned, numbered decks and external fins.
   for(let i=0;i<36;i++){
@@ -356,46 +362,35 @@ function spiral(staticGroup,L,K,deck){
   }
   levelRim(outer-.31,y+1.25,rail,.07,.074);
  }
- // Structural detailing measured down from the slab soffit. The column
- // head, bearing pad, transverse beam and slab overlap by a few millimetres.
- function pier(group,node,base,top,m=cap){
+ // Only columns beneath the lane centre. A continuous shaft, shaft collar,
+ // tapered capital and bearing are all concentric with the deck centreline.
+ function pier(group,mid,base,top){
   const length=top-base;
-  if(length<.08)return;
-  const {x,z,h:a}=node;
-  // Chamfered pier corners and a wider flared haunch meet the beam.
-  place(group,new T.CylinderGeometry(.51,.51,length,8),m,x,base+length*.5,z,a+PI/8);
-  const head=place(group,new T.CylinderGeometry(.725,.50,.56,8),cap,x,top-.39,z,a+PI/8);
-  head.scale.z=1.16;
-  for(const side of [-1,1]){
-   const u=side*.47;
-   box(group,shadow,.027,length-.48,.116,x+u*Math.cos(a),base+length*.5,z-u*Math.sin(a),a);
-  }
-  box(group,shadow,1.06,.17,1.08,x,base+.085,z,a);
-  box(group,concrete,.924,.23,.93,x,base+.275,z,a);
-  place(group,new T.CylinderGeometry(.527,.527,.118,8),paint,x,base+.585,z,a+PI/8);
-  place(group,new T.CylinderGeometry(.527,.527,.042,8),paint,x,base+.745,z,a+PI/8);
-  box(group,finish,1.15,.24,1.28,x,top-.185,z,a);
-  box(group,bearing,1.12,.114,1.20,x,top-.052,z,a);
+  if(length<.94)throw Error('Invalid bridge pier span');
+  const {x,z}=mid,shaft=K.finish('form',0xc9d4df);
+  const section=(rTop,rBase,h,y,m)=>place(group,new T.CylinderGeometry(rTop,rBase,h,28),m,x,y,z);
+  section(.55,.59,length-.50,base+(length-.50)*.5,shaft);
+  section(.71,.90,.24,base+.12,cap);
+  section(.616,.71,.24,base+.355,concrete);
+  section(.6,.6,.16,base+.61,paint);
+  section(.6,.6,.05,base+.81,paint);
+  section(.94,.55,.53,top-.39,shaft);
+  section(.94,.94,.125,top-.113,cap);
+  section(.82,.82,.095,top-.042,bearing);
  }
- for(const b of stations)if(!b.tier){
-  // Each fixed shaft is continuous to grade, including under a cantilever.
-  for(const a of [b.inner,b.outer]){
-   pier(staticGroup,a,street+.095,-h-.25);
-   for(let j=2;j<L.floor;j++){
-    box(staticGroup,paint,.86,.18,.862,a.x,-h*j+.62,a.z,a.h);
-    box(staticGroup,cap,1.18,.36,1.06,a.x,-h*j-.46,a.z,a.h);
-   }
+ for(const b of stations)if(!b.supportedByCore){
+  const node=b.mid;
+  pier(staticGroup,node,street+.11,-h-.242);
+  for(let j=2;j<L.floor;j++){
+   place(staticGroup,new T.CylinderGeometry(.62,.62,.18,24),paint,node.x,-j*h+.62,node.z);
+   place(staticGroup,new T.CylinderGeometry(.87,.56,.46,24),concrete,node.x,-j*h-.498,node.z);
   }
  }
- // Tangent landing. The stop wall and the entire straight have a plinth.
- box(staticGroup,cap,s*2+.51,.47,r.flat+.75,0,-.398,(r.flat-.75)*.5);
+ // Three central piers cradle the straight parking bay.
+ box(staticGroup,cap,s*2+.47,.47,r.flat+.75,0,-.398,(r.flat-.75)*.5);
  for(const z of [.28,r.flat*.52,r.flat-.24]){
-  box(staticGroup,shadow,2*s+.61,.35,.73,0,-.78,z);
-  for(const d of [-1,1]){
-   const a={x:d*(s-.43),z,h:0};
-   const below=Math.hypot(a.x-center,a.z-r.flat)>outer-.94;
-   pier(staticGroup,a,below?street+.10:-h-.1,-.95);
-  }
+  box(staticGroup,shadow,2*s-.25,.35,.90,0,-.78,z);
+  pier(staticGroup,{x:0,z},street+.10,-.95);
  }
  // End cap closes the service entry behind the spawn.
  const stop=new T.Group(),edge=surface(L,0,r.end);
@@ -411,40 +406,45 @@ function spiral(staticGroup,L,K,deck){
   const start=j*len,end=Math.min(cutoff,start+len);
   const g=new T.Group();decks.push({g,start,end});
   strip(g,L,deck,start,end,-s-.22,s+.22,-.009);
+  strip(g,L,weather,start,end,-s,s,.001);
+  // A longitudinal box girder is centred under the surface.
+  strip(g,L,cavity,start,end,-1.08,1.08,-.65);
+  for(const edge of [-1.08,1.08])strip(g,L,cavity,start,end,edge,edge,-.665,-.266);
   strip(g,L,cavity,start,end,-s-.21,s+.21,-.285);
   for(const d of [-1,1]){
    const x=d*s;
-   // The outside edge beam is continuous between piers. Its outer
-   // web covers the bearings in the view down into the lift well.
-   const lip=x+d*1.26;
-   strip(g,L,cap,start,end,Math.min(x,lip),Math.max(x,lip),-.153);
-   strip(g,L,cavity,start,end,lip,lip,-.64,-.149);
-   strip(g,L,shadow,start,end,lip+d*.016,lip+d*.016,-.46,-.26);
-   strip(g,L,cap,start,end,lip+d*.018,lip+d*.018,-.68,-.593);
-   strip(g,L,cavity,start,end,Math.min(x,lip),Math.max(x,lip),-.666);
+   const lip=x+d*.267;
+   strip(g,L,cap,start,end,Math.min(x,lip),Math.max(x,lip),-.16);
+   strip(g,L,cavity,start,end,lip,lip,-.455,-.149);
+   strip(g,L,shadow,start,end,lip+d*.016,lip+d*.016,-.38,-.291);
    strip(g,L,shadow,start,end,x-d*.185-.039,x-d*.185+.039,.008);
    strip(g,L,cavity,start,end,x+d*.2,x+d*.2,-.29,.48);
    strip(g,L,cavity,start,end,x,x,0,.47);
    strip(g,L,concrete,start,end,Math.min(x,x+d*.22),Math.max(x,x+d*.22),.475);
    strip(g,L,paint,start,end,x-d*.24-.055,x-d*.24+.055,.012);
    strip(g,L,ivory,start,end,d*L.lane-.033,d*L.lane+.033,.018);
-   strip(g,L,rail,start,end,x-.054,x+.054,1.09);
-   strip(g,L,cavity,start,end,x,x,1.01,1.095);
-   strip(g,L,led,start,end,x-.038,x+.038,.502);
+   // Continuous tubular guard, low rub rail and recessed reflective tape.
+   for(const [y,radius] of [[1.04,.051],[.737,.028]]){
+    for(let i=0;i<8;i++){
+     const a=i*TAU/8,b=(i+1)*TAU/8;
+     strip(g,L,rail,start,end,x+Math.sin(a)*radius,x+Math.sin(b)*radius,
+      y+Math.cos(a)*radius,y+Math.cos(b)*radius);
+    }
+   }
+   strip(g,L,led,start,end,x+d*.055-.018,x+d*.055+.018,.484);
   }
   const startPost=Math.ceil(start/2.7);
   for(let i=startPost;i*2.7<end;i++){
    const z=i*2.7;
    for(const d of [-1,1]){
     const x=d*s,a=surface(L,x,z);
-    box(g,rail,.08,.66,.11,a.x,a.y+.77,a.z,a.h);
-    box(g,d===Math.sign(r.k)?mint:led,.09,.13,.125,a.x,a.y+.89,a.z,a.h);
-    if(i%3===1&&d===-Math.sign(r.k)){
-     const u=surface(L,x+d*.30,z);
-     box(g,shadow,.33,3.03,.28,u.x,u.y+1.24,u.z,u.h);
-     const c=surface(L,x,z);
-     sign(g,r.k>0?'› › ›':'‹ ‹ ‹',null,1.45,.57,c.x,c.y+1.62,c.z,c.h-d*PI/2,'#152539','#ffcd38');
-     box(g,led,.23,.12,.53,u.x,u.y+2.67,u.z,u.h);
+    place(g,new T.CylinderGeometry(.048,.06,.63,10),rail,a.x,a.y+.75,a.z);
+    place(g,new T.CylinderGeometry(.091,.096,.055,12),rail,a.x,a.y+.504,a.z);
+    place(g,new T.CylinderGeometry(.064,.064,.067,12),d===dir?mint:led,a.x,a.y+.92,a.z);
+    // Direction markers sit flush against the inside of the concrete kerb.
+    if(z>r.flat&&i%2===1&&d===-dir){
+     const u=surface(L,x-d*.038,z);
+     sign(g,dir>0?'❯ ❯ ❯':'❮ ❮ ❮',null,1.01,.271,u.x,u.y+.254,u.z,u.h-d*PI/2,'#1b3046','#ffd24d');
     }
    }
    if(z<1.2)continue;
@@ -456,24 +456,21 @@ function spiral(staticGroup,L,K,deck){
   for(const b of stations){
    if(b.z<start||b.z>=end)continue;
    const a=b.mid.h,m=b.mid;
-   const mid=surface(L,b.cantilever?dir*.45:0,b.z);
-   box(g,shadow,2*s+(b.cantilever?.81:2.48),.33,.81,mid.x,mid.y-.444,mid.z,a);
-   box(g,cap,2*s+(b.cantilever?.78:2.26),.115,.68,mid.x,mid.y-.648,mid.z,a);
-   // The inner and outer uprights end at the same radial crosshead.
-   for(const post of (b.cantilever?[b.inner]:[b.inner,b.outer])){
-    pier(g,post,b.foot-(b.tier?.48:.036),m.y-.694);
-    if(b.tier){
-     // A bracket on the lower deck catches the upper shaft. No hanging toe.
-     const foot=surface(L,post===b.inner?dir*s:-dir*s,b.z);
-     box(g,cap,1.97,.27,.98,foot.x,b.foot-.372,foot.z,a);
-    }
-    const sign=post===b.inner?dir:-dir;
-    const knee=surface(L,sign*(s+.18),b.z);
-    const o=box(g,cap,.29,1.31,.49,knee.x,m.y-1.08,knee.z,a);
-    o.rotateZ(sign*.81);
+   if(!b.supportedByCore){
+    box(g,cap,2*s-.41,.37,1.58,m.x,m.y-.457,m.z,a);
+    box(g,concrete,2.52,.26,1.85,m.x,m.y-.737,m.z,a);
+    pier(g,m,b.foot-.04,m.y-.856);
+   }else{
+    // A central column at this station would block the active road one
+    // turn below. Carry the girder on a beam cantilevered out of the core.
+    const inside=radius-core+.15,outside=s-.18;
+    const v=surface(L,dir*(inside-outside)/2,b.z);
+    box(g,cap,inside+outside,.455,1.15,v.x,v.y-.512,v.z,a);
+    const web=surface(L,dir*(inside*.72),b.z);
+    box(g,shadow,inside*.59,.36,.806,web.x,web.y-.855,web.z,a);
    }
    // A lamp under each beam and a flush transverse expansion joint.
-   box(g,led,1.66,.053,.16,m.x,m.y-.728,m.z,a);
+   if(b.supportedByCore)box(g,led,1.66,.053,.16,m.x,m.y-.766,m.z,a);
    if(b.z>r.flat+.5){
     box(g,dark,2*s-.08,.015,.056,m.x,m.y-.004,m.z,a);
     for(const d of [-1,1]){

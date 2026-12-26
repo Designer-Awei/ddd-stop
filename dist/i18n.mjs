@@ -1,3 +1,5 @@
+import {store} from './save-store.mjs';
+await store.ready;
 // English UI and command pack can be set independently. Never translate
 // physics state, stage seeds, user inputs, or the Mandarin training targets.
 const en={
@@ -483,7 +485,7 @@ const en={
  "英文": "English"
 };
 export let locale='zh';
-try{if(globalThis.localStorage?.getItem('dao-language-v1')==='en')locale='en';}catch{}
+try{if(store.getItem('dao-language-v1')==='en')locale='en';}catch{}
 export const tr=source=>locale==='en'&&Object.hasOwn(en,source)?en[source]:source;
 const staticText=[];
 export function bindLabels(){
@@ -515,5 +517,5 @@ export function setLocale(value,save=true){
  button.lang=locale==='en'?'zh-CN':'en';
  button.title=locale==='en'?'切换至中文':'Switch to English';
  button.setAttribute('aria-label',button.title);
- if(save)try{localStorage.setItem('dao-language-v1',locale);}catch{}
+ if(save)try{store.setItem('dao-language-v1',locale);}catch{}
 }

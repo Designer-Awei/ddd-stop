@@ -407,3 +407,7 @@ body[data-finish] .overlay{padding:0;backdrop-filter:none;background:none;displa
  .camera-switch .ico{display:none}
 }
 
+
+#saveNotice{position:fixed;z-index:10000;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);transform:translateX(-50%);max-width:calc(100vw - 28px);width:max-content;padding:8px 14px;border-radius:12px;background:rgba(33,22,14,.96);border:1px solid #df9b51;color:#fff2d8;font:600 12px/1.4 system-ui,sans-serif;text-align:center;pointer-events:none;box-shadow:0 3px 18px #0005}#saveNotice[hidden]{display:none}
+
+#saveNotice[data-pending="true"]{background:#122b39eb;border-color:#6baab5;color:#d7f8ff}

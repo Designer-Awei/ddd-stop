@@ -41,3 +41,14 @@ English isolated word training and evaluation
 License texts
 https://creativecommons.org/licenses/by/4.0/
 https://www.apache.org/licenses/LICENSE-2.0
+
+V10 · Concrete facade scans / 建筑材质
+formwork-albedo.webp, formwork-height.webp: Poly Haven concrete_wall_009 (https://polyhaven.com/a/concrete_wall_009); CC0 https://polyhaven.com/en/license
+  Diffuse: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_009/concrete_wall_009_diff_1k.jpg (MD5 183930f83ca9b70797b1226833d64bf3)
+  Displacement: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_009/concrete_wall_009_disp_1k.jpg (MD5 cadacfbcf3ced533a329ab81645860a7)
+precast-albedo.webp, precast-height.webp: Poly Haven concrete (https://polyhaven.com/a/concrete); CC0 https://polyhaven.com/en/license
+  Diffuse: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete/concrete_diff_1k.jpg (MD5 795b1fbb460fb38d29c5859ff2c4b5d4)
+  Displacement: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete/concrete_disp_1k.jpg (MD5 347ec4b619628c857fd698ecfdf3d009)
+zinc-albedo.webp, zinc-height.webp: Poly Haven galvanized_sheet_metal (https://polyhaven.com/a/galvanized_sheet_metal); CC0 https://polyhaven.com/en/license
+  Diffuse: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/galvanized_sheet_metal/galvanized_sheet_metal_diff_1k.jpg (MD5 950a70596ad2bce5d95fb5e63a68b873)
+  Displacement: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/galvanized_sheet_metal/galvanized_sheet_metal_disp_1k.jpg (MD5 4555c4126ff7b897dcb4e881383ed896)

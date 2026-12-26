@@ -1,6 +1,6 @@
 // Site plans use metres. The parking slab at the finish is y=0.
 // Independent streams keep pavement, distant lots and structure from changing a route.
-import {surface,altitude} from './road.mjs';
+import {surface} from './road.mjs';
 export function stream(seed){
  let n=seed>>>0;
  return ()=>((n=(Math.imul(1664525,n)+1013904223)>>>0)/4294967296);
@@ -51,7 +51,7 @@ export function districtPlan(level){
 }
 
 export function helixFrame(level){
- const r=level.ramp,dir=Math.sign(r.k),s=level.side;
+ const r=level.ramp,s=level.side;
  const span=TAU*r.radius,posts=Math.max(10,Math.round(span/5.8));
  const pitch=span/posts,stations=[];
  // Upper and lower beams share a radial station. A beam belongs to the
@@ -59,12 +59,13 @@ export function helixFrame(level){
  for(let i=0;(i+.5)*pitch<r.end-r.flat;i++){
   const phase=(i%posts+.5)*pitch,tier=Math.floor(i/posts);
   const z=r.flat+phase+tier*span;
-  const mid=surface(level,0,z),inner=surface(level,dir*(s+.62),z);
-  const outer=surface(level,-dir*(s+.62),z);
-  // At the tangential exit the outside support would cut through the bay.
-  const cantilever=outer.z<r.flat+1.1&&outer.z>-1.4&&Math.abs(outer.x)<s+1.1;
-  const foot=tier?altitude(level,z-span):-r.height;
-  stations.push({z,mid,inner,outer,tier,foot,cantilever});
+  const mid=surface(level,0,z);
+  // Only the lowest crossing may have a central column. Every higher pass
+  // and the overlap with the landing transfer their loads to the lift core.
+  const overBay=mid.z<r.flat+1.15&&mid.z>-1.7&&Math.abs(mid.x)<s+1.09;
+  const supportedByCore=tier>0||overBay;
+  const foot=supportedByCore?null:-r.height;
+  stations.push({z,mid,tier,foot,supportedByCore,overBay});
  }
  return {span,posts,stations};
 }

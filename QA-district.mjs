@@ -31,29 +31,31 @@ for(let i=0;i<N;i++){
  handed.add(Math.sign(r.k));turns.add(r.turns);
  const frame=helixFrame(level);
  assert(frame.stations.length>=frame.posts);
- const outer=r.radius+level.side+1.35;
+ const outer=r.radius+level.side+1.04;
  assert(outer<p.half);
  for(let j=0;j<frame.stations.length;j++){
   const b=frame.stations[j];
   decks++;
   assert(b.z<=r.end&&b.z>=r.flat);
   assert(close(altitude(level,b.z),b.mid.y));
-  assert(b.mid.y-b.foot>3.9&&b.foot>p.street);
-  for(const side of ['inner','outer']){
-   const a=b[side];
-   if(side==='outer'&&b.cantilever)continue;
-   shafts++;
-   // The shafts must lie off the drivable strip, inside the floor plate
-   // and always directly above a floor or footing at the same world point.
-   const radial=Math.hypot(a.x-p.cx,a.z-p.cz);
-   assert(radial+.5<outer);
-   assert(Math.abs(radial-r.radius)-.54>level.side);
-   assert(Math.abs(a.x)>level.side+.58||a.z<-.72||a.z>r.flat+.7,level.id+' pier crosses tangent');
-   assert(radial>r.radius*.37+.7,level.id+' shaft hits lift');
+  if(b.supportedByCore){
+   // No upright can stand on a playable lower lane or on the final tangent.
+   assert(b.tier>0||b.overBay);
+   assert.equal(b.foot,null);
+   assert(r.height-1.04>3);
    if(b.tier){
-    const lower=frame.stations[j-frame.posts][side];
-    assert(close(a.x,lower.x)&&close(a.z,lower.z)&&close(b.foot,lower.y));
-   }else assert(close(b.foot,-r.height));
+    const lower=frame.stations[j-frame.posts].mid;
+    assert(close(b.mid.x,lower.x)&&close(b.mid.z,lower.z));
+    assert(b.mid.y-lower.y>3.9);
+   }
+  }else{
+   shafts++;
+   assert(!b.tier&&!b.overBay&&b.mid.y-b.foot>3.9&&b.foot>p.street);
+   const a=b.mid,centre=surface(level,0,b.z);
+   assert(close(centre.x,a.x)&&close(centre.z,a.z));
+   assert(close(Math.hypot(a.x-p.cx,a.z-p.cz),r.radius));
+   assert(Math.abs(a.x)>level.side+.94||a.z<-.94||a.z>r.flat+1,level.id+' pier crosses tangent');
+   assert(close(b.foot,-r.height));
   }
  }
  for(const side of [-1,1])for(let k=0;k<300;k++){

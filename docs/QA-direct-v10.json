@@ -1,0 +1,91 @@
+[
+  {
+    "suite": "QA-body.mjs",
+    "args": [],
+    "seconds": 0.44,
+    "exit": 0,
+    "output": "{\"triangleCount\":234686,\"doorSamples\":35190,\"exposedLiner\":0,\"maximumAsymmetryMM\":0,\"waistDepthMM\":108,\"shoulderOffsetMM\":145,\"shoulderSeamsMM\":[177,191,177,191],\"bumperJoints\":2}\n\n"
+  },
+  {
+    "suite": "QA-challenges.mjs",
+    "args": [],
+    "seconds": 0.28,
+    "exit": 0,
+    "output": "  },\n  {\n    l: 0,\n    c: 3,\n    status: 'parked',\n    hit: '',\n    dist: 0.244,\n    x: 0,\n    h: 0,\n    score: 693\n  },\n  {\n    l: 1,\n    c: 0,\n    status: 'parked',\n    hit: '',\n    dist: 0.275,\n    x: -0.05,\n    h: 0.01,\n    score: 594\n  },\n  {\n    l: 1,\n    c: 1,\n    status: 'parked',\n    hit: '',\n    dist: 0.257,\n    x: -0.05,\n    h: 0.01,\n    score: 620\n  },\n  {\n    l: 1,\n    c: 2,\n    status: 'parked',\n    hit: '',\n    dist: 0.274,\n    x: -0.06,\n    h: 0.01,\n    score: 595\n  },\n  {\n    l: 1,\n    c: 3,\n    status: 'parked',\n    hit: '',\n    dist: 0.242,\n    x: -0.06,\n    h: 0.01,\n    score: 640\n  },\n  {\n    l: 2,\n    c: 0,\n    status: 'parked',\n    hit: '',\n    dist: 0.274,\n    x: 0.01,\n    h: -0.05,\n    score: 662\n  },\n  {\n    l: 3,\n    c: 0,\n    status: 'parked',\n    hit: '',\n    dist: 0.151,\n    x: 0.06,\n    h: -0.01,\n    score: 784\n  },\n  {\n    l: 3,\n    c: 1,\n    status: 'parked',\n    hit: '',\n    dist: 0.136,\n    x: 0.06,\n    h: -0.01,\n    score: 807\n  },\n  {\n    l: 3,\n    c: 2,\n    status: 'parked',\n    hit: '',\n    dist: 0.158,\n    x: 0.06,\n    h: -0.01,\n    score: 774\n  },\n  {\n    l: 3,\n    c: 3,\n    status: 'parked',\n    hit: '',\n    dist: 0.126,\n    x: 0.04,\n    h: 0.01,\n    score: 820\n  },\n  {\n    l: 4,\n    c: 0,\n    status: 'parked',\n    hit: '',\n    dist: 0.151,\n    x: 0.06,\n    h: -0.01,\n    score: 756\n  },\n  {\n    l: 4,\n    c: 1,\n    status: 'parked',\n    hit: '',\n    dist: 0.132,\n    x: 0.06,\n    h: -0.01,\n    score: 787\n  },\n  {\n    l: 4,\n    c: 2,\n    status: 'parked',\n    hit: '',\n    dist: 0.16,\n    x: 0.06,\n    h: -0.01,\n    score: 742\n  },\n  {\n    l: 4,\n    c: 3,\n    status: 'parked',\n    hit: '',\n    dist: 0.13,\n    x: 0.06,\n    h: -0.01,\n    score: 790\n  },\n  {\n    l: 5,\n    c: 0,\n    status: 'parked',\n    hit: '',\n    dist: 0.153,\n    x: 0.06,\n    h: -0.01,\n    score: 781\n  },\n  {\n    l: 5,\n    c: 1,\n    status: 'parked',\n    hit: '',\n    dist: 0.136,\n    x: 0.07,\n    h: -0.01,\n    score: 803\n  },\n  {\n    l: 5,\n    c: 2,\n    status: 'parked',\n    hit: '',\n    dist: 0.155,\n    x: 0.05,\n    h: -0.01,\n    score: 779\n  },\n  {\n    l: 5,\n    c: 3,\n    status: 'parked',\n    hit: '',\n    dist: 0.129,\n    x: 0.08,\n    h: -0.01,\n    score: 812\n  },\n  {\n    l: 6,\n    c: 0,\n    status: 'parked',\n    hit: '',\n    dist: 0.154,\n    x: -0.06,\n    h: 0.01,\n    score: 778\n  },\n  {\n    l: 6,\n    c: 1,\n    status: 'parked',\n    hit: '',\n    dist: 0.132,\n    x: -0.06,\n    h: 0.01,\n    score: 809\n  },\n  {\n    l: 6,\n    c: 2,\n    status: 'parked',\n    hit: '',\n    dist: 0.16,\n    x: -0.06,\n    h: 0.01,\n    score: 771\n  },\n  {\n    l: 6,\n    c: 3,\n    status: 'parked',\n    hit: '',\n    dist: 0.126,\n    x: -0.06,\n    h: 0.01,\n    score: 818\n  }\n]\nAll seven venue trajectories verified, including trailer articulation and a continuous ramp turn.\n\n"
+  },
+  {
+    "suite": "QA-courses.mjs",
+    "args": [
+      "50000",
+      "1000"
+    ],
+    "seconds": 16.49,
+    "exit": 0,
+    "output": "Stable, distinct and clear at spawn: 50005 types 9 themes 3 venues 7\nDriving checks: { ok: 3588, minScore: 438, failed: 0 } []\n\n"
+  },
+  {
+    "suite": "QA-district.mjs",
+    "args": [
+      "1200"
+    ],
+    "seconds": 0.25,
+    "exit": 0,
+    "output": "{\n  stages: 1200,\n  blocks: 15048,\n  parcels: 18426,\n  decks: 3124,\n  shafts: 1598,\n  turns: 5,\n  styles: 4,\n  handed: 2\n}\n\n"
+  },
+  {
+    "suite": "QA-guide.mjs",
+    "args": [],
+    "seconds": 0.06,
+    "exit": 0,
+    "output": "Guide QA: 1.60m eye, walking 1.8m/s, jump apex 0.623 m; solid walls, narrow gap, body collision (car/trailer), walking into parked car blocked.\n\n"
+  },
+  {
+    "suite": "QA-realtime.mjs",
+    "args": [],
+    "seconds": 0.14,
+    "exit": 0,
+    "output": "t',\n    got: 'right',\n    latency: 320,\n    length: 600,\n    progress: 0.57\n  },\n  {\n    want: 'right',\n    got: 'right',\n    latency: 380,\n    length: 700,\n    progress: 0.58\n  },\n  {\n    want: 'right',\n    got: 'right',\n    latency: 440,\n    length: 840,\n    progress: 0.58\n  },\n  {\n    want: 'reverse',\n    got: 'reverse',\n    latency: 60,\n    length: 200,\n    progress: 0.38\n  },\n  {\n    want: 'reverse',\n    got: 'reverse',\n    latency: 60,\n    length: 260,\n    progress: 0.31\n  },\n  {\n    want: 'reverse',\n    got: 'reverse',\n    latency: 60,\n    length: 300,\n    progress: 0.31\n  },\n  {\n    want: 'reverse',\n    got: 'reverse',\n    latency: 80,\n    length: 360,\n    progress: 0.31\n  },\n  {\n    want: 'forward',\n    got: 'forward',\n    latency: 200,\n    length: 400,\n    progress: 0.54\n  },\n  {\n    want: 'forward',\n    got: 'forward',\n    latency: 240,\n    length: 520,\n    progress: 0.5\n  },\n  {\n    want: 'forward',\n    got: 'forward',\n    latency: 260,\n    length: 600,\n    progress: 0.5\n  },\n  {\n    want: 'forward',\n    got: 'forward',\n    latency: 300,\n    length: 720,\n    progress: 0.5\n  },\n  {\n    want: 'other',\n    got: 'other',\n    latency: 100,\n    length: 300,\n    progress: 0.4\n  },\n  {\n    want: 'other',\n    got: 'other',\n    latency: 140,\n    length: 400,\n    progress: 0.4\n  },\n  {\n    want: 'other',\n    got: 'other',\n    latency: 140,\n    length: 460,\n    progress: 0.37\n  },\n  {\n    want: 'other',\n    got: 'other',\n    latency: 180,\n    length: 560,\n    progress: 0.4\n  }\n]\nfail []\nsequence gap 20 ms; old-turn carryover = 0; correct gear R\nsequence gap 40 ms; old-turn carryover = 0; correct gear R\nsequence gap 60 ms; old-turn carryover = 0; correct gear R\nsequence gap 100 ms; old-turn carryover = 0; correct gear R\nsequence gap 180 ms; old-turn carryover = 0; correct gear R\nsequence gap 300 ms; old-turn carryover = 0; correct gear R\nRealtime regression passed: all streamed cases matched while spoken, alternating controls and physical wheel neutralization passed.\ncontinuous acoustic boundary [ 'right', 'reverse', 'left', 'forward', 'reverse' ]\nold vs new numeric fixture timings [\n  { word: '往左', duration: 540, oldAt: 665, newAt: 280 },\n  { word: '往左', duration: 600, oldAt: 725, newAt: 320 },\n  { word: '往左', duration: 700, oldAt: 825, newAt: 380 },\n  { word: '往右', duration: 540, oldAt: 665, newAt: 280 },\n  { word: '往右', duration: 600, oldAt: 725, newAt: 320 },\n  { word: '往右', duration: 700, oldAt: 825, newAt: 380 },\n  { word: '倒', duration: 200, oldAt: 325, newAt: 60 },\n  { word: '倒', duration: 260, oldAt: 385, newAt: 60 },\n  { word: '倒', duration: 360, oldAt: 485, newAt: 60 },\n  { word: '前进', duration: 460, oldAt: 585, newAt: 220 },\n  { word: '前进', duration: 520, oldAt: 645, newAt: 240 },\n  { word: '前进', duration: 620, oldAt: 600, newAt: 280 }\n]\n\n"
+  },
+  {
+    "suite": "QA-showroom.mjs",
+    "args": [],
+    "seconds": 1.02,
+    "exit": 0,
+    "output": "{\n  \"ok\": true,\n  \"models\": 5,\n  \"viewports\": 12,\n  \"anglesPerViewport\": 120,\n  \"projectionChecks\": 57600,\n  \"architectureRayChecks\": 6480,\n  \"minimumMarginsPercent\": {\n    \"rail\": 0.55,\n    \"top\": 7.32,\n    \"bottom\": 0.35\n  },\n  \"renderCalls\": 7222\n}\n\n"
+  },
+  {
+    "suite": "QA-storage.mjs",
+    "args": [],
+    "seconds": 0.16,
+    "exit": 0,
+    "output": "{\n  storage: 'pass',\n  hosts: [ 'browser', 'wx mock', 'tt mock', 'xhs mock' ],\n  stages: 20001,\n  bytes: 266915,\n  corruptionProtected: true,\n  failedHostProtected: true,\n  serialWrites: true\n}\n\n"
+  },
+  {
+    "suite": "QA-visual.mjs",
+    "args": [],
+    "seconds": 1.23,
+    "exit": 0,
+    "output": "{\"lampStates\":20,\"replayBrake\":true,\"frustumSamples\":544,\"instantShadow\":true,\"parkedTriangles\":365604,\"expandedBytes\":35097984,\"indexedBytes\":10001336}\n\n"
+  },
+  {
+    "suite": "QA-voice-motion.mjs",
+    "args": [],
+    "seconds": 0.06,
+    "exit": 0,
+    "output": "{\n  voiceMotion: 'pass',\n  quietTurnMs: [ 620, 960 ],\n  angle: [ 16, 31 ],\n  speedKmh: [ 3.1040079327947327, 7.350098932000449 ],\n  holdMs: [ 610, 950 ],\n  oldTurnCanceled: true,\n  nearWallCanceled: true\n}\n\n"
+  },
+  {
+    "suite": "QA-voice.mjs",
+    "args": [],
+    "seconds": 0.09,
+    "exit": 0,
+    "output": "{\n  \"featureFixtureCases\": 60,\n  \"correct\": 60,\n  \"unknownRejection\": 3,\n  \"segmentation\": 1,\n  \"partialFrames\": 4,\n  \"thresholds\": {\n    \"left\": 0.2040600359782294,\n    \"right\": 0.2076016184334649,\n    \"reverse\": 0.20773945904988794,\n    \"forward\": 0.20510803667971073,\n    \"other\": 0.2046006650274947\n  },\n  \"warning\": \"Numeric feature fixtures; real Mandarin samples must be tested on device.\"\n}\n\n"
+  },
+  {
+    "suite": "QA.mjs",
+    "args": [],
+    "seconds": 0.24,
+    "exit": 0,
+    "output": "{\n  \"result\": [\n    {\n      \"level\": 0,\n      \"car\": 0,\n      \"score\": 646,\n      \"dist\": 0.2816518009249478,\n      \"t\": 5.999999999999981\n    },\n    {\n      \"level\": 0,\n      \"car\": 1,\n      \"score\": 669,\n      \"dist\": 0.2632682942980087,\n      \"t\": 5.122222222222207\n    },\n    {\n      \"level\": 0,\n      \"car\": 2,\n      \"score\": 634,\n      \"dist\": 0.29106643843565116,\n      \"t\": 6.81111111111109\n    },\n    {\n      \"level\": 0,\n      \"car\": 3,\n      \"score\": 695,\n      \"dist\": 0.24315511562972425,\n      \"t\": 4.722222222222208\n    },\n    {\n      \"level\": 1,\n      \"car\": 0,\n      \"score\": 578,\n      \"dist\": 0.2867412679767929,\n      \"t\": 9.633333333333303\n    },\n    {\n      \"level\": 1,\n      \"car\": 1,\n      \"score\": 611,\n      \"dist\": 0.26392735443989146,\n      \"t\": 8.177777777777752\n    },\n    {\n      \"level\": 1,\n      \"car\": 2,\n      \"score\": 573,\n      \"dist\": 0.2907537962269586,\n      \"t\": 10.711111111111077\n    },\n    {\n      \"level\": 1,\n      \"car\": 3,\n      \"score\": 634,\n      \"dist\": 0.2486760868453497,\n      \"t\": 7.533333333333309\n    },\n    {\n      \"level\": 2,\n      \"car\": 0,\n      \"score\": 644,\n      \"dist\": 0.288221840205686,\n      \"t\": 10.055555555555523\n    }\n  ],\n  \"collision\": \"撞墙了！\",\n  \"side\": \"碰到立柱了！\",\n  \"steer\": [\n    -0.04193390128270372,\n    0.04193390128270372\n  ],\n  \"trailer\": [\n    -0.19709994584953378,\n    0.07013021836016056\n  ]\n}\nD/R tests: switch through zero, forward clearance, brake, lane limit and turn symmetry passed\n\n"
+  }
+]

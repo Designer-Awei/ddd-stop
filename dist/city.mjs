@@ -2,6 +2,7 @@
 // physical window spacing, never stretch a whole block into one texture.
 import * as T from './vendor/three.module.min.js';
 import {stream,districtPlan} from './district.mjs';
+import {trafficFaces} from './traffic.mjs';
 
 const TAU=Math.PI*2;
 const palettes=[
@@ -101,6 +102,12 @@ function glazing(L,k){
     if(lit)g.fillStyle=r()<.7?['#ffd293','#fff0c5','#ffb46c'][Math.floor(r()*3)]:'#b5dfff';
     else g.fillStyle=n?['#0b1c35','#142447','#112842','#10203a'][k]:dusk?['#967f91','#796476','#b09696','#705869'][k]:['#6690af','#577795','#96bfd2','#53768e'][k];
     g.fillRect(left,top,dx,dy);
+    // Sky/ground reflection gradient; broad uninterrupted panes no longer read as solid tiles.
+    const pane=g.createLinearGradient(left,top,left+dx*.42,top+dy);
+    pane.addColorStop(0,lit?'rgba(255,242,199,.48)':'rgba(216,239,255,.30)');
+    pane.addColorStop(.43,lit?'rgba(255,215,151,.09)':'rgba(111,163,192,.10)');
+    pane.addColorStop(1,'rgba(8,20,39,.35)');
+    g.fillStyle=pane;g.fillRect(left,top,dx,dy);
     g.globalAlpha=lit?r()*.51:r()*.22+floor*.16;g.fillStyle=dark;g.fillRect(left,top,dx,dy);
     g.globalAlpha=.66;
     if(lit&&r()<.64)g.fillRect(left,top+dy*(.38+r()*.46),dx,dy*.28);
@@ -135,7 +142,7 @@ function layer(root,map,name){
   g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
   if(map)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.setIndex(ids);g.computeBoundingSphere();
-  const mesh=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,map:map||null}));
+  const mesh=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,map:map||null,side:map?T.FrontSide:T.DoubleSide}));
   mesh.name=name;root.add(mesh);
  }
  return {poly,finish};
@@ -243,10 +250,19 @@ function blocks(root,plan,P,L){
   const y=street+.19,h=1.46+rng()*.76,R=.83+rng()*.74;
   box(x,z,.25,.25,y,h,P.dark);
   const leaves=treeColors[Math.floor(rng()*3)];
-  const ring=Array.from({length:7},(_,i)=>[x+Math.cos(i*TAU/7)*R,z-Math.sin(i*TAU/7)*R]);
-  solid(ring,y+h-.53,y+h+.57,leaves);
-  const c=ring.map(([a,b])=>[a,y+h+.57,b]);
-  for(let i=0;i<7;i++)flat.poly([c[i],c[(i+1)%7],[x,y+h+1.58,z]],leaves,.82+.14*(i%3));
+  // Layered rounded canopy; varying radial rings and colour variation break
+  // the former geometric prism outline while retaining a single city batch.
+  const segments=12,levels=[[-.75,.32],[-.39,.86],[.17,1],[.77,.69],[1.24,.19]];
+  const rings=levels.map(([height,width],j)=>Array.from({length:segments},(_,i)=>{
+   const phase=(i+j*.23)*TAU/segments,rr=R*width*(.88+rng()*.18);
+   return [x+Math.cos(phase)*rr,y+h+height*R,z-Math.sin(phase)*rr];
+  }));
+  for(let j=0;j<rings.length-1;j++)for(let i=0;i<segments;i++){
+   const k=(i+1)%segments;
+   flat.poly([rings[j][i],rings[j][k],rings[j+1][k],rings[j+1][i]],leaves,.68+.24*j/(rings.length-1)+.13*(.5+Math.cos(i*TAU/segments)));
+  }
+  const crown=rings.at(-1);
+  flat.poly(crown,leaves,1.04);
  }
  for(let a=0;a<2;a++)for(let i=-1;i<=0;i++)for(let j=-1;j<=1;j++)for(let s of [-1,1]){
   const z=j*step,side=step*(i+.5);
@@ -264,13 +280,8 @@ function blocks(root,plan,P,L){
    if(rng()<.43)continue;
    const lane=side+s*plan.road*(k===0?.113:.301),zz=z+k*plan.half*.46+(rng()-.5)*1.6;
    const paint=[0xc2c5be,0xcd5041,0x557b96,0xe2b855,0x34495f][Math.floor(rng()*5)];
-   const car=(v,w,d,y,h,c)=>box(...pos(lane,v),a?d:w,a?w:d,street+y,h,c);
-   car(zz,1.88,4.23,.01,.16,P.dark);
-   car(zz,1.76,4.04,.17,.68,n?P.roof:paint);
-   car(zz,1.51,2.13,.85,.53,P.dark);
-   car(zz,1.44,1.84,1.38,.08,n?P.roof:paint);
-   for(let t of [-1,1])for(let q of [-1,1])
-    box(...pos(lane+q*.58,zz+s*t*2.05),.34,.31,street+.62,.22,t>0?0xffe4aa:0xff4336);
+   const [cx,cz]=pos(lane,zz);
+   trafficFaces((points,c,brightness)=>flat.poly(points,c,brightness),[cx,street+.10,cz],(a?Math.PI/2:0)+(s<0?Math.PI:0),paint,n);
   }
  }
  // The high-level parking pad belongs to a building, not a raft.

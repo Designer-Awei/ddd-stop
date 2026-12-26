@@ -116,7 +116,7 @@ export function batchScenery(root){
   const m=o.material,g=o.geometry;
   const key=[m.type,m.map?.uuid,m.bumpMap?.uuid,m.color?.getHexString(),m.metalness,m.roughness,
    m.emissive?.getHexString(),m.emissiveIntensity,m.envMapIntensity,m.toneMapped,m.side,m.transparent,
-   m.opacity,m.alphaTest,m.depthWrite,m.polygonOffset,o.castShadow,o.receiveShadow,o.renderOrder].join('|');
+   m.opacity,m.alphaTest,m.depthWrite,m.polygonOffset,m.vertexColors,o.castShadow,o.receiveShadow,o.renderOrder].join('|');
   const transform=new T.Matrix4().multiplyMatrices(inv,o.matrixWorld);
   if(!groups.has(key))groups.set(key,{m,source:o,parts:[],vertices:0,count:0});
   const b=groups.get(key);
@@ -130,6 +130,7 @@ export function batchScenery(root){
  for(const {m,source,vertices,count,parts} of groups.values()){
   const pos=new Float32Array(vertices*3),nor=new Float32Array(vertices*3),uv=new Float32Array(vertices*2);
   const indices=vertices<65536?new Uint16Array(count):new Uint32Array(count);
+  const color=m.vertexColors?new Float32Array(vertices*3).fill(1):null;
   let base=0,offset=0;
   for(const {g,transform} of parts){
    const a=g.attributes;
@@ -139,6 +140,7 @@ export function batchScenery(root){
     if(a.normal)v.fromBufferAttribute(a.normal,i).applyNormalMatrix(normal).toArray(nor,3*(base+i));
    }
    if(a.uv)uv.set(a.uv.array,base*2);
+   if(color&&a.color)color.set(a.color.array,base*3);
    const reflect=transform.determinant()<0,idx=g.index?.array,n=idx?.length??a.position.count;
    for(let k=0;k<n;k+=3){
     const ib=reflect?k+2:k+1,ic=reflect?k+1:k+2;
@@ -150,7 +152,7 @@ export function batchScenery(root){
   }
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));
-  g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setIndex(new T.BufferAttribute(indices,1));
+  g.setAttribute('uv',new T.BufferAttribute(uv,2));if(color)g.setAttribute('color',new T.BufferAttribute(color,3));g.setIndex(new T.BufferAttribute(indices,1));
   g.computeBoundingSphere();
   const object=new T.Mesh(g,m);
   object.castShadow=source.castShadow;object.receiveShadow=source.receiveShadow;object.renderOrder=source.renderOrder;
