@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111619"><title>倒倒倒！停！｜声控倒车</title><meta name="description" content="麦克风就是油门，想刹车就闭嘴。挑战毫米级停车！"><link rel="icon" href="assets/icon.svg" type="image/svg+xml"><link rel="preload" href="./assets/coast.webp" as="image"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="race.css"></head>
+<body data-screen="lobby" data-mode="mic" data-theme="0">
+<svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+ <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 13.6A9 9 0 1 1 10.4 3.2a7.8 7.8 0 0 0 10.4 10.4ZM17 3v5m-2.5-2.5h5"/></symbol>
+ <symbol id="i-dusk" viewBox="0 0 24 24"><path d="M2 16h20M5 20h14M6 16a6 6 0 0 1 12 0M12 3v3M3 7l2 2m14 0 2-2"/></symbol>
+ <symbol id="i-cup" viewBox="0 0 24 24"><path d="M7 3h10v5q0 7-5 7T7 8zM7 5H3q0 6 5 6m9-6h4q0 6-5 6m-4 4v5m-4 1h8"/></symbol>
+ <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2.5-3 4.5m0 3v.15"/></symbol>
+ <symbol id="i-full" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4"/></symbol>
+ <symbol id="i-daily" viewBox="0 0 24 24"><path d="M4 21V4c6-5 10 5 16 0v11c-6 5-10-5-16 0"/><path d="M5 4h3v4H5zm3 4h3v4H8zm3-2h3v4h-3zm3 5h3v4h-3zm3-5h3v4h-3z" stroke="none" fill="currentColor"/></symbol>
+ <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m8.5 5 7 7-7 7"/></symbol>
+ <symbol id="i-next" viewBox="0 0 24 24"><path d="M3 4h5l6 8-6 8H3l6-8zM12 4h5l6 8-6 8h-5l6-8z" stroke="none" fill="currentColor"/></symbol>
+ <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+ <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4m-3 0h6"/></symbol>
+ <symbol id="i-pad" viewBox="0 0 24 24"><path d="M8 6h8q4 0 5 6l1 5c0 2-2 3-4 1l-3-3H9l-3 3c-2 2-4 1-4-1l1-5q1-6 5-6Z"/><path d="M8 9v4m-2-2h4m5 1h.1m2.4-2h.1"/></symbol>
+ <symbol id="i-camera" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-3v10l-6-3"/></symbol>
+ <symbol id="i-tune" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></symbol>
+ <symbol id="i-orbit" viewBox="0 0 24 24"><path d="M6 7C.3 9 1 15 10 15m4 0c11-1 10-7 4-8M7 12l3 3-3 3m5-15v5"/></symbol>
+ <symbol id="i-car" viewBox="0 0 24 24"><path d="M3 18v-7l2-1 2-5h10l2 5 2 1v7zm0-3v4m18-4v4M5 10h14M2 9h3m14 0h3m-16 5h2m8 0h2"/></symbol>
+ <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-15v18m4-14v10m4-12v14m4-9v4"/></symbol>
+ <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3Zm6-3v15m6-12v15"/></symbol>
+ <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3.2"/></symbol>
+ <symbol id="i-go" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+ <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/></symbol>
+ <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M19.5 9a8 8 0 1 0 .15 6M20 4v6h-6"/></symbol>
+ <symbol id="i-watch" viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="i-copy" viewBox="0 0 24 24"><path d="M5 15H3V3h12v2"/><rect x="8" y="8" width="13" height="13" rx="2"/></symbol>
+ <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14" stroke-width="3"/></symbol>
+ <symbol id="i-diamond" viewBox="0 0 24 24"><path d="M2 10l5-6h10l5 6-10 11Zm0 0h20m-13 0 3-6 3 6-3 11z"/></symbol>
+</svg>
+<div id="boot" class="boot" role="status"><div><img src="assets/wordmark.svg" alt="倒倒倒！停！"><small>正在热车</small><div class="loadbar"></div></div></div>
+<main id="game" class="game">
+<section id="venue" class="venue" data-view="outside">
+  <div class="panorama lobby-only" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div id="view" aria-label="实时三维场景"></div><div class="vignette"></div>
+  <div class="HUD match-only">
+    <div class="distance"><span>车尾距墙</span><strong id="distance">6.83</strong><b id="unit">m</b></div>
+    <div class="hudright"><div id="speed">0.0 <span>km/h</span></div><div id="direction" class="direc">方向 / 正</div><div id="liveGrade" class="gradehud">目标 S</div><div id="alignmeter" class="direc alignmeter" hidden>车尾偏移 0 cm</div></div>
+  </div>
+  <div class="goalbar match-only"><div class="goalTrack"><i id="goalfill"></i><div class="zone"></div></div><div><span id="nearTarget">S 级 · 极限贴墙</span></div></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="quietstrip match-only" id="quietstrip"><span id="quiettext">松开就是刹车</span><div class="quietprog"><i id="quietfill"></i></div></div>
+  <div id="replayHUD" class="replayHUD match-only" hidden><div class="replaytitle"><b>● 精彩回放</b><span id="replayclock">-2.00 s</span></div><canvas id="liveReplayGraph"></canvas><div class="replaylabels"><span>离墙距离</span><span id="graphThrottle">音量</span></div></div>
+  <div id="walkControls" class="walk-controls match-only">
+    <div id="joystick" class="joystick" role="application" aria-label="拖动摇杆移动"><span class="joystick-rim"></span><i id="joystickKnob"></i><small>移动</small></div>
+    <div class="walk-actions"><button id="faceCar" aria-label="朝向车位"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg><small>看车位</small></button><button id="jump" aria-label="跳跃"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 6 6-6 6 6"/></svg><small>跳跃</small></button></div>
+  </div>
+  <div id="impact" class="impact"></div>
+</section>
+<header class="header lobby-only">
+  <div class="brand">
+    <img src="assets/wordmark.svg" alt="倒倒倒！停！" draggable="false">
+    <div class="motto"><svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg><span id="slogan">出声就走，闭嘴刹车。</span></div>
+  </div>
+  <nav class="right" aria-label="大厅功能">
+    <span class="coin" aria-label="当前金币"><i>R</i><b id="coins">0</b></span>
+    <button id="dailyLobby" class="nav-action" title="选择今日挑战"><svg class="ico" aria-hidden="true"><use href="#i-daily"/></svg><span>今日挑战</span><em id="dailyReward">+80 R</em><span class="sr-only" id="dailyText"></span></button>
+    <button id="challenges" class="nav-action" aria-label="驾驶档案与成就" title="驾驶档案与成就"><svg class="ico" aria-hidden="true"><use href="#i-cup"/></svg><span>驾驶档案</span><span class="sr-only" id="streakBadge"></span></button>
+    <button id="lobbyHelp" class="icon-btn" aria-label="玩法说明" title="玩法说明"><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg></button>
+    <button id="lobbyFullscreen" class="icon-btn" aria-label="全屏" title="全屏"><svg class="ico" aria-hidden="true"><use href="#i-full"/></svg></button>
+  </nav>
+</header>
+<section id="lobbyUI" class="lobby-ui lobby-only" aria-label="游戏大厅">
+ <div class="inspect-header">
+  <button id="exitStudio" class="text-button"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg> 返回大厅</button>
+  <nav class="angle-bar" aria-label="赏车视角" id="angleBar">
+   <button data-angle="0" title="正前方 · 1">车头</button>
+   <button data-angle="56" title="前侧 · 2">前侧</button>
+   <button data-angle="90" title="正侧 · 3">正侧</button>
+   <button data-angle="139" title="后侧 · 4">后侧</button>
+   <button data-angle="180" title="正后方 · 5">车尾</button>
+  </nav>
+  <div class="studio-options">
+   <button id="studioLight" class="text-button" title="切换赏车光线 · L"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg><span>晴天</span></button>
+   <button id="autoOrbit" class="text-button" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-orbit"/></svg> 自动旋转</button>
+   <button id="resetOrbit" class="text-button" aria-label="复位" title="复位"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg><span>复位</span></button>
+  </div>
+ </div>
+ <div class="garage-nav">
+   <button id="carPrev" class="cycle-btn" aria-label="上一辆车"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+   <button id="carNext" class="cycle-btn" aria-label="下一辆车"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+ </div>
+ <div class="lobby-tools">
+   <button id="inspectCar" aria-label="进入赏车模式" title="隐藏界面，自由赏车"><svg class="ico" aria-hidden="true"><use href="#i-orbit"/></svg><span>赏车</span></button>
+ </div>
+ <div class="lobby-base">
+  <button class="mission" id="trackPicker" aria-expanded="false" aria-controls="trackPanel" aria-label="切换关卡">
+    <span class="mission-seq"><b id="missionNum">01</b><small>/ 06</small></span>
+    <span class="mission-text"><small id="missionLoc">滨海驾考场</small><b id="missionName">贴墙极限</b></span>
+    <span class="mission-change"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> 选关</span>
+  </button>
+  <section class="car-dock" aria-label="车库">
+    <button class="car-title" id="carDetail" aria-label="查看车辆详情">
+     <span id="carName">薄荷小钢炮</span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg>
+    </button>
+    <div class="car-slots" id="carSlots" role="group" aria-label="选择预览车辆"></div>
+    <button id="carSelect" class="car-select" aria-label="使用所选车辆">已装备</button>
+  </section>
+  <div class="launch">
+    <div class="quick-options">
+      <div class="modebar" aria-label="操控方式">
+        <button id="micmode" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg>声控</button><button id="touchmode" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-pad"/></svg>触控</button>
+      </div>
+      <div id="micControls">
+       <button id="voiceSettings" aria-expanded="false" aria-controls="settingsPanel" aria-label="声控校准与设置" title="麦克风与声控校准"><svg class="ico" aria-hidden="true"><use href="#i-tune"/></svg></button>
+      </div>
+      <span id="touchSetup" hidden class="sr-only">也可用键盘方向键驾驶</span>
+      <div class="initial-view">
+       <button id="viewToggle" aria-label="切换初始视角" title="切换初始视角"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg><span id="initialViewName">车外</span></button>
+      </div>
+    </div>
+    <button id="startGame" class="start-btn"><span>开始挑战</span><small id="startHint" class="sr-only"></small><svg class="ico" aria-hidden="true"><use href="#i-next"/></svg></button>
+    <div id="lobbyStatus" class="sr-only" role="status"></div>
+  </div>
+ </div>
+ <div class="car-specs">
+   <div class="spec-header"><span id="garageIndex">01</span><span id="carFlag"></span><strong id="carSpec"></strong></div>
+   <div class="car-stats"><div><span>最高时速</span><b id="statSpeed"></b></div><div><span>制动减速度</span><b id="statBrake"></b></div><div><span>最大转向</span><b id="statSteer"></b></div></div>
+   <div class="zoom"><label for="zoomRange">缩放</label><input type="range" id="zoomRange" min="90" max="175" value="100"><output id="zoomValue">100%</output></div>
+ </div>
+ <div class="drag-hint"><svg class="ico" aria-hidden="true"><use href="#i-orbit"/></svg> <span>左右拖动看车</span></div>
+</section>
+<div class="scrim lobby-only" id="trackScrim" hidden></div>
+<section class="drawer track-panel lobby-only" id="trackPanel" aria-label="选择关卡" role="dialog" aria-modal="true" hidden>
+ <header><div><div class="kicker">STAGE SELECT</div><h2>选择关卡</h2></div><button id="trackClose" class="icon-btn" aria-label="取消选关"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+ <div id="levelSteps" class="map-list"></div>
+ <div class="mission-brief"><b id="missionType"></b><p id="missionBrief"></p></div>
+ <button id="trackConfirm" class="cta">选定关卡 <svg class="ico" aria-hidden="true"><use href="#i-go"/></svg></button>
+</section>
+<div class="scrim lobby-only" id="settingsScrim" hidden></div>
+<section id="settingsPanel" class="drawer settings-sheet lobby-only" aria-label="声控校准与设置" aria-modal="true" role="dialog" hidden>
+  <header><div><div class="kicker">VOICE CONTROL</div><h2>声控设置</h2></div><button id="settingsClose" class="icon-btn" aria-label="关闭声控设置"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <p>发声就走，音量越大开得越快。想停车，先安静下来。</p>
+  <button class="drawer-mic" id="mic"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg><span class="miccopy"><b id="mictext">开启麦克风</b><small id="micdesc">发声移动，闭嘴刹车</small></span></button>
+  <div class="vol"><div class="voltop"><span id="volstatus">等待开启</span><span id="volval">0%</span></div><canvas id="wave" width="540" height="100"></canvas><div class="voltrack"><i id="volfill"></i></div></div>
+  <div class="micsettings"><label for="sensitivity">灵敏度</label><input id="sensitivity" type="range" min="50" max="180" value="100"><b id="sensvalue">100%</b></div>
+  <div class="voicecommands"><button id="calibrate" class="cta secondary">环境校准</button><button id="enableSpeech" class="cta secondary">训练中文声令</button></div>
+  <p id="speechstatus">本机识别 · 未训练</p><p id="settingsFeedback" class="settings-feedback" aria-live="polite"></p>
+  <p class="caption2">直接发声就能控制油门。训练后可说「往左」「往右」「倒」「前进」。声音仅在本机处理，不上传录音。</p>
+  <button id="settingsDone" class="cta">完成 <svg class="ico" aria-hidden="true"><use href="#i-go"/></svg></button>
+</section>
+<header class="match-header match-only">
+  <div class="match-left"><button id="home" class="icon-btn" aria-label="返回大厅" title="返回大厅"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg></button><div class="tracktitles"><span class="eyebrow" id="stageTag"></span><h1 id="stageName"></h1></div></div>
+  <div class="camera-switch" aria-label="驾驶视角"><button id="cameraOutside" class="smallbtn active"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg>车外</button><button id="cameraFollow" class="smallbtn"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>跟车</button><button id="cameraDriver" class="smallbtn"><svg class="ico" aria-hidden="true"><use href="#i-car"/></svg>座舱</button></div>
+  <div class="match-right"><button id="gameInput" class="topbtn" aria-label="切换声控或触控">声控</button><button id="help" class="icon-btn" aria-label="玩法说明" title="玩法说明"><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg></button><button id="fullscreen" class="icon-btn" aria-label="全屏" title="全屏"><svg class="ico" aria-hidden="true"><use href="#i-full"/></svg></button><button id="reset" class="icon-btn" aria-label="重来" title="重新开始 (R)"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg></button><button id="pause" class="icon-btn" aria-label="暂停" title="暂停 (Esc)"><svg class="ico" aria-hidden="true"><use href="#i-pause"/></svg></button></div>
+</header>
+<button id="skipReplay" class="match-only" hidden>跳过回放 <svg class="ico" aria-hidden="true"><use href="#i-next"/></svg></button>
+<div id="drivingHUD" class="driving-hud match-only">
+  <div class="gearrow" aria-label="行车挡位"><button id="gearR" class="gear active" aria-pressed="true"><b>R</b> 倒车</button><button id="gearD" class="gear" aria-pressed="false"><b>D</b> 前进</button><span id="gearHint" hidden>发声倒车</span></div>
+  <div id="gameMicControls" class="game-mic-controls">
+    <button class="steer drive-key" data-dir="-1" aria-label="左微调"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg><small>左微调</small></button>
+    <button id="gameMic" class="game-mic" aria-label="开关麦克风"><span class="mic-symbol"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4m-3 0h6"/></svg></span><strong id="gameMicText">麦克风</strong><div class="live-meter"><i id="gameVolFill"></i></div></button>
+    <button class="steer drive-key" data-dir="1" aria-label="右微调"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg><small>右微调</small></button>
+    <button id="centerSteer" class="centersteer" aria-label="方向回正">回正</button>
+  </div>
+  <div id="touchControls" class="touch-controls" hidden>
+    <div class="touchrow"><button class="drive steer" data-dir="-1"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg><small>往左</small></button><button id="gas" class="gas">倒！<small>按住移动</small></button><button class="drive steer" data-dir="1"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg><small>往右</small></button></div>
+    <div class="powerrow"><label for="power" aria-label="声音模拟力度">力度</label><input id="power" type="range" min="8" max="100" value="32"><b id="powertext">32%</b><button id="stopShout">喊停</button></div>
+  </div>
+  <div class="caption"><span id="hint">松开刹车</span><span class="record" id="record">REC · 00:00</span></div>
+</div>
+
+</main>
+<div id="overlay" class="overlay hidden"><section class="modal" id="modal" tabindex="-1" role="dialog" aria-modal="true"></section></div><div id="permissionMsg" aria-live="polite"></div>
+<script type="module" src="main.mjs"></script></body></html>

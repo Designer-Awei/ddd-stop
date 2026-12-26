@@ -1,0 +1,118 @@
+"""Rebuild the single-file game and ZIP from the local dist directory only."""
+from pathlib import Path
+from base64 import b64encode
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+from hashlib import sha256
+import json
+import posixpath
+import re
+
+ROOT = Path(__file__).resolve().parent
+DIST = ROOT / 'dist'
+NAME = '倒倒倒停-V8'
+LIMIT = 10_000_000
+
+def source(path):
+    return (DIST / path).read_text(encoding='utf-8-sig')
+
+def packed(data):
+    return json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('<',r'\u003c')
+
+def encoded(path):
+    return b64encode(path.read_bytes()).decode('ascii')
+
+def build():
+    runtime = {p.relative_to(DIST).as_posix():p for p in sorted(DIST.rglob('*')) if p.is_file()}
+    assets = {k.split('/')[-1]:encoded(p) for k,p in runtime.items() if p.suffix in ('.webp','.rgbe')}
+    modules = {}
+    for name,p in runtime.items():
+        if p.suffix not in ('.mjs','.js'):
+            continue
+        def local(m):
+            rel=posixpath.normpath(posixpath.join(posixpath.dirname(name),m[2]))
+            if rel not in runtime:
+                raise ValueError(f'Unknown module {rel} imported by {name}')
+            return m[1]+' "parking/'+rel+'"'
+        js=re.sub(r"""\b(from|import)\s*['"](\./[^'"]+)['"]""",local,source(name))
+        js=re.sub(r"""'\./assets/'\+(\['coast','night','port'\]\[\w+\])\+'\.webp'""", r"globalThis.__parkAssets[\1+'.webp']",js)
+        js=re.sub(r"""'\./assets/([^']+)'""",r"globalThis.__parkAssets['\1']",js)
+        js=js.replace("'./voice-worklet.mjs'",'globalThis.__parkAssets.worklet')
+        if './assets/' in js:
+            raise ValueError('Unexpected asset URL in '+name)
+        modules['parking/'+name]=js
+
+    html=source('index.html')
+    css='\n'.join(source(n) for n in re.findall(r'<link rel="stylesheet" href="([^"]+)">',html))
+    html=re.sub(r'<link rel="(?:preload|stylesheet)"[^>]+>', '', html)
+    for icon in ('wordmark.svg','icon.svg'):
+        html=html.replace('assets/'+icon,'data:image/svg+xml;base64,'+encoded(DIST/'assets'/icon))
+    if '<script type="module" src="main.mjs"></script>' not in html:
+        raise ValueError('Missing entry module')
+    boot=r"""<script>
+(()=>{
+ const assets=globalThis.__parkAssets=Object.create(null);
+ const blob=(bytes,type='text/javascript')=>URL.createObjectURL(new Blob([bytes],{type}));
+ for(const [name,b64] of Object.entries(__ASSETS__)){
+  const raw=atob(b64),bytes=new Uint8Array(raw.length);
+  for(let i=0;i<bytes.length;i++)bytes[i]=raw.charCodeAt(i);
+  assets[name]=blob(bytes,name.endsWith('.webp')?'image/webp':'application/octet-stream');
+ }
+ const style=document.createElement('style');
+ style.textContent=__CSS__.replace(/url\(assets\/([^)]+)\)/g,(_,name)=>'url("'+assets[name]+'")');
+ document.head.append(style);
+ const modules=__MODULES__,imports={};
+ for(const [name,src] of Object.entries(modules)){
+  if(name!=='parking/voice-worklet.mjs')imports[name]=blob(src);
+ }
+ // Worklets have their own module loader, independent of the document map.
+ const processor=modules['parking/voice.mjs']+'\n'+modules['parking/voice-worklet.mjs'].replace(/^import[^;]+;/,'');
+ assets.worklet='data:text/javascript;charset=utf-8,'+encodeURIComponent(processor);
+ const map=document.createElement('script');
+ map.type='importmap';map.textContent=JSON.stringify({imports});document.head.append(map);
+})();
+</script>"""
+    boot=boot.replace('__ASSETS__',packed(assets)).replace('__CSS__',packed(css)).replace('__MODULES__',packed(modules))
+    html=html.replace('</head>',boot+'</head>')
+    html=html.replace('<script type="module" src="main.mjs"></script>',"""<script type="module">
+import('parking/main.mjs').catch(err=>{
+ console.error(err);
+ document.querySelector('#boot small').textContent='请用新版 Chrome 或 Edge 打开游戏，确保已开启图形加速。';
+});
+</script>""")
+    credits=source('vendor/THREE-LICENSE.txt')+'\n'+source('assets/SOURCES.txt')
+    html=html.replace('</body>', '<!--\n'+credits.replace('--','—')+'\n-->\n</body>')
+    data=html.encode('utf-8')
+    size=sum(p.stat().st_size for p in runtime.values())
+    if max(size,len(data))>=LIMIT:
+        raise ValueError('Game must be smaller than 10,000,000 bytes')
+    target=ROOT/(NAME+'.html')
+    target.write_bytes(data)
+    note="""《倒倒倒！停！》 V8
+请先解压，再双击同目录的 HTML，用新版 Chrome 或 Edge 打开。游戏资源均已内置。
+查看绯红跑车时，在第 1 关大厅点红色色块，选「赏车」。左右拖动旋转，上下改变高度，滚轮、双指或滑杆缩放。
+点顶部五个角度切换视角，点太阳或月亮切换光线。也可以按数字键 1 到 5 和字母 L。退出赏车会恢复关卡环境。
+回到大厅，选「触控」和「免费试驾」就能上路。试驾可以评分，不扣积分，也不写入正式纪录。
+选择「触控」即可直接玩。方向键 ↓ 倒车，↑ 前进，← → 转向，松开刹车。C 切换视角，R 重新开始。
+使用声控时请允许麦克风访问，先保持安静 1 秒。环境音也会踩油门，想停车就安静。
+车尾在目标范围内停稳 1.3 秒即结算。车外视角可用 WASD 移动指挥员，空格跳跃。
+选「跟车」可以看到倒车轨迹，选「座舱」可以看后方影像。积分和训练数据仅保存在当前浏览器中。
+如果浏览器禁止本地文件访问麦克风，请尝试触控或从本机 HTTP 服务打开文件。
+"""
+    files={target.name:data,'试玩说明.txt':note.replace('\n','\r\n').encode('utf-8-sig')}
+    archive=ROOT/(NAME+'.zip')
+    with ZipFile(archive,'w',compression=ZIP_DEFLATED,compresslevel=9) as z:
+        for path,content in files.items():
+            z.writestr(ZipInfo(path,(2026,12,25,0,0,0)),content,compress_type=ZIP_DEFLATED,compresslevel=9)
+    with ZipFile(archive) as z:
+        if z.testzip() or set(z.namelist())!=set(files) or any(z.read(k)!=v for k,v in files.items()):
+            raise RuntimeError('ZIP does not contain the verified build.')
+        extracted=sum(f.file_size for f in z.infolist())
+    if max(extracted,archive.stat().st_size)>=LIMIT:
+        raise ValueError('Download exceeds the size limit')
+    info={'dist':size,'files':len(runtime),'standalone':len(data),'archive':archive.stat().st_size,'unpacked':extracted,'limitExclusive':LIMIT,
+          'sha256':{p.name:sha256(p.read_bytes()).hexdigest() for p in (target,archive)}}
+    (ROOT/'docs'/'release-v8.json').write_text(json.dumps(info,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    print(json.dumps(info,ensure_ascii=False,indent=2))
+
+if __name__=='__main__':
+    build()

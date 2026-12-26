@@ -1,0 +1,22 @@
+Learner Park HDRI, Poly Haven (https://polyhaven.com/a/learner_park)
+Source 1k Radiance HDR: https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/learner_park_1k.hdr
+Original MD5 9d260cafbf28b964655e3e93af66b52f; reduced locally to 512x256 RGBE by linear-light averaging; used only for scene environment/reflections.
+CC0 license: https://polyhaven.com/en/license
+
+Asphalt Track, Poly Haven (https://polyhaven.com/a/asphalt_track)
+Original CC0 Diffuse and Displacement JPG 1k, resampled to 512 px WebP locally:
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_track/asphalt_track_diff_1k.jpg
+MD5 92e0682878c39430e521cce235ac1f75
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_track/asphalt_track_disp_1k.jpg
+MD5 b28970fde2a5c20efa71a8e377ed426f
+
+V5 design reference (visual comparison only; no reference photographs embedded):
+Porsche Taycan integrated dashboard glass band: https://newsroom.porsche.com/en_US/products/taycan/interior-design-18552.html
+Audi Q4 e-tron centered interior: https://www.audi.co.nz/en/newsroom/2026/audi-q4-e-tron-gets-an-upgrade/
+All cockpit, body and pedestrian meshes and facade/leaf textures are procedural original geometry.
+
+V8
+coast.webp, night.webp and port.webp are original illustrated backgrounds created
+for this game using OpenAI image generation. Their art directions and prompts
+are recorded in the development package in docs/海岸背景制作.md.
+The club wordmark, vector UI icons and model details are drawn locally.

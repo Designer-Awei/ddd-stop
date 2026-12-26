@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 557 151" aria-label="倒倒倒！停！">
+ <defs>
+  <g id="dao">
+   <path d="M13 2H29L21 28V94H6V53L0 60V34L8 21Z"/>
+   <path d="M30 6H65V19H51L43 32L53 31L51 24H62L68 46H55L54 42L27 46V34L36 19H27Z"/>
+   <path d="M39 47L53 45V51H65V64H53V73L66 70V84L25 93V78L39 76V64H26V51H39Z"/>
+   <path d="M69 14H80V70H69ZM83 2H97V84L88 94H66V80H83Z"/>
+  </g>
+  <g id="stop">
+   <path d="M14 1H31L22 27V94H6V53L0 60V34L8 21Z"/>
+   <path d="M53 0H71L73 7H97V19H28V7H54ZM31 22H94V44H31ZM46 31V35H79V31Z" fill-rule="evenodd"/>
+   <path d="M26 47H99V65H86V57H39V65H26ZM42 60H83V72H71V86L63 95H41V83H55V72H42Z"/>
+  </g>
+  <path id="bang" d="M6 2H29L21 67H3ZM2 73H23L21 94H0Z"/>
+  <g id="part"><use xlink:href="#dao"/><use xlink:href="#dao" x="104"/><use xlink:href="#dao" x="208"/><use xlink:href="#bang" x="314"/></g>
+  <g id="last"><use xlink:href="#stop" x="358"/><use xlink:href="#bang" x="465"/></g>
+  <g id="all"><use xlink:href="#part"/><use xlink:href="#last"/></g>
+  <g id="checks"><path d="M0 0h7v7H0zm14 0h7v7h-7ZM7 7h7v7H7Zm14 0h7v7h-7Z"/></g>
+ </defs>
+ <g transform="translate(44 9) skewX(-12)" stroke-linejoin="round">
+  <use xlink:href="#all" fill="#11273e" stroke="#11273e" stroke-width="10" x="-4" y="6"/>
+  <use xlink:href="#all" stroke="#12263e" stroke-width="9"/>
+  <use xlink:href="#part" fill="#fffbea"/>
+  <use xlink:href="#last" stroke="#fffbea" stroke-width="5"/>
+  <use xlink:href="#last" fill="#ff5026"/>
+  <g transform="translate(-8 109)">
+   <path d="M0 0H503L495 21H-4Z" fill="#10283d"/>
+   <path d="M2 3H109L103 8H1ZM-1 12H99L94 17H-2Z" fill="#fe5329"/>
+   <g fill="#fff8de" transform="translate(123 3)"><use xlink:href="#checks"/><use xlink:href="#checks" x="28"/></g>
+   <text x="188" y="16.2" fill="#fff8de" font-family="Arial, sans-serif" font-size="16" font-weight="1000" letter-spacing="2.5" textLength="224" lengthAdjust="spacingAndGlyphs">REVERSE PARKING CLUB</text>
+   <path d="M427 3H499L496 8H421ZM417 12H494L492 17H411Z" fill="#ffcc45"/>
+  </g>
+ </g>
+</svg>

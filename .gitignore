@@ -1,0 +1,11 @@
+.openai/
+.review/
+.env*
+__pycache__/
+*.pyc
+*.wav
+*.onnx
+node_modules/
+/倒倒倒停-V*.html
+/倒倒倒停-V*.zip
+/docs/release-v*.json
