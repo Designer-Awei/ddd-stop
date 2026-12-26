@@ -183,3 +183,8 @@ html[lang=en] #lessonStatus{letter-spacing:-.015em}
  #lessonWords span[lang=en]{font-size:1.04em}
  html[lang=en] #lessonStatus{font-size:.82em}
 }
+
+#venue[data-view=cockpit] #rampCue{flex-direction:row;justify-content:center;gap:.66em;font-size:.93em}
+@media (orientation:portrait){
+ #venue[data-view=cockpit] #rampCue{flex-direction:column;gap:0}
+}

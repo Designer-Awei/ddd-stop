@@ -1,5 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {surface,roadGrade} from './road.mjs';
+import {buildDistrict} from './city.mjs';
+import {districtPlan,helixFrame} from './district.mjs';
 import {batchScenery} from './scenery.mjs';
 
 // Building kits share shapes and materials within a stage. Geometry is joined
@@ -210,53 +212,10 @@ function singleLane(p,L,K){
   box(p,luminous(0xff6431,1.9),.20,.16,.20,o.x,1.25,o.z);
  }
 }
-// Three reusable window atlases. Geometry, roof profiles and glazing vary by lot.
-function skyline(p,L,K,cx,cz,start=19,base=-48){
- const {box,pipe,rng,once,luminous}=K,night=L.theme===1;
- const glass=[0,1,2].map(k=>once('city'+k,()=>{
-  const map=canvasMap(256,512,(g,w,h)=>{
-   const r=random(L.scenery+112*k),fade=g.createLinearGradient(0,0,0,h);
-   fade.addColorStop(0,night?['#283857','#263452','#374364'][k]:['#bfdce9','#dfdfd1','#89acca'][k]);
-   fade.addColorStop(1,night?'#0a132b':'#466078');
-   g.fillStyle=fade;g.fillRect(0,0,w,h);
-   const ww=k===2?32:16;
-   for(let y=0;y<h;y+=16)for(let x=0;x<w;x+=ww){
-    const lit=night&&r()>.72;
-    g.fillStyle=lit?r()>.4?'#fed699':'#ace0ff':night?'#09162b':k===1?'#44596a':'#284b69';
-    g.globalAlpha=lit?.68+r()*.32:.24+r()*.49;
-    g.fillRect(x+2,y+2,ww-3,k===1?8:12);
-    if(k!==1){g.fillStyle='#d4ebff';g.globalAlpha=night?.046:.20;g.fillRect(x+2,y+2,ww-3,2);}
-   }
-   g.globalAlpha=1;
-  });
-  const m=new T.MeshBasicMaterial({map});m.fog=true;return m;
- }));
- const cap=night?0x1b2d4a:0x838d9a,spire=luminous(0xff6040,1.8);
- for(let j=0;j<2;j++){
-  const n=j?21:12;
-  for(let i=0;i<n;i++){
-   const a=TAU*(i+rng()*.39)/n+j*.15,r=start+j*19+10*rng();
-   const x=cx+r*Math.sin(a),z=cz+r*Math.cos(a);
-   const top=(j?9:-1)+rng()*(j?26:15)-6,w=5+rng()*6,d=5+rng()*7;
-   const tower=new T.Group();tower.position.set(x,0,z);tower.rotation.y=Math.round(rng()*3)*.42;p.add(tower);
-   box(tower,glass[(i+j)%3],w,top-base,d,0,(top+base)/2,0);
-   box(tower,cap,w+.21,.23,d+.21,0,top,0);
-   if(i%3===0){
-    box(tower,glass[(i+1)%3],w*.73,4,d*.73,0,top+2,0);
-    box(tower,cap,w*.57,.84,d*.57,0,top+4.37,0);
-    pipe(tower,cap,[0,top+4,0],[0,top+8.4,0],.082);
-    box(tower,spire,.14,.24,.14,0,top+8.4,0);
-   }else box(tower,cap,w*.38,1.22,d*.45,w*.1,top+.61,0);
-   if(night||i%3===2){
-    for(const s of [-1,1])box(tower,luminous(i%2?0xafe2f4:0xffca75),.086,.17,d+.31,s*w*.5,top-.32,0);
-   }
-  }
- }
-}
 function rooftop(p,L,K){
  const {box,pipe,sign,luminous,matter}=K;
  const steel=matter(0x637483,.42,.55),dull=0x637281,ivory=0xd9d5c6,w=L.side;
- skyline(p,L,K,0,7,18,-L.floor*3.25);
+
  // The perimeter projects above the safety wall. The surrounding buildings
  // extend all the way to street level below this slab.
  box(p,dull,2*w+2.2,1.04,21,0,-.64,8);
@@ -287,7 +246,11 @@ function rooftop(p,L,K){
 // A ribbon follows unwrapped road distance. The two edges may have different
 // heights, so the same builder handles deck, curbs, guardrails and paint.
 function strip(p,L,m,start,end,x0,x1,y0,y1=y0){
- const steps=Math.max(1,Math.ceil((end-start)/.46)),pos=[],uv=[],ix=[];
+ if(start<L.ramp.flat&&end>L.ramp.flat){
+  strip(p,L,m,start,L.ramp.flat,x0,x1,y0,y1);
+  strip(p,L,m,L.ramp.flat,end,x0,x1,y0,y1);return;
+ }
+ const steps=Math.max(1,Math.ceil((end-start)/.39)),pos=[],uv=[],ix=[];
  for(let i=0;i<=steps;i++){
   const z=start+(end-start)*i/steps;
   const a=surface(L,x0,z,y0),b=surface(L,x1,z,y1);
@@ -308,24 +271,139 @@ function spiral(staticGroup,L,K,deck){
  const dark=matter(0x344457),shadow=matter(0x485460),rail=matter(0x50606a,.36,.58);
  const led=luminous(0xffd464,1.47),mint=luminous(0x51ebcf,1.55);
  const cavity=matter(0x6e777a);cavity.side=T.DoubleSide;
- const decks=[],span=TAU*radius;
- skyline(staticGroup,L,K,center,r.flat,radius+17,-42);
- // The elevator core, light well and two texture-free structural rings.
- const core=radius*.37;
- place(staticGroup,new T.CylinderGeometry(core,core,38,24),dark,center,1,r.flat);
- for(let i=0;i<14;i++){
-  const a=TAU*i/14;
-  const x=center+Math.sin(a)*core,z=r.flat+Math.cos(a)*core;
-  box(staticGroup,i%4===0?mint:concrete,.148,31,.135,x,1,z,a);
+ const decks=[],{span,stations,posts:helixFrameCount}=helixFrame(L),{street}=districtPlan(L);
+ const dir=Math.sign(r.k);
+ // A foundation, a lift tower and horizontal floor plates. There is no
+ // second wrapping road underneath the tangent or floating in the light well.
+ const core=radius*.37,outer=radius+s+1.35;
+ const roof=(Math.ceil(r.turns)+.95)*h;
+ const topMask=matter(0x3b5060),bearing=matter(0x273240);
+ const cap=matter(0x6f7c83,.81);
+ const finish=matter(0x536874,.71);
+ function disk(p,rad,thick,y,m){
+  return place(p,new T.CylinderGeometry(rad,rad,thick,96),m,center,y-thick*.5,r.flat);
  }
- for(let n=-3;n<=4;n++){
+ disk(staticGroup,outer+.26,.42,street+.26,topMask);
+ disk(staticGroup,core,roof-street,roof,dark);
+ disk(staticGroup,core+.18,.28,roof+.12,cap);
+ disk(staticGroup,core-.46,.57,roof+.63,shadow);
+ for(let i=0;i<20;i++){
+  const a=TAU*i/20,x=center+Math.sin(a)*core,z=r.flat+Math.cos(a)*core;
+  box(staticGroup,i%5===0?mint:cap,.096,roof-street,.098,x,(roof+street)*.5,z,a);
+ }
+ function levelRim(rad,y,m,d,w=.089){
+  const o=place(staticGroup,new T.RingGeometry(rad-w,rad,96),m,center,y,r.flat);
+  o.rotation.x=-PI/2;
+  if(d){
+   const wall=new T.CylinderGeometry(rad,rad,d,96,1,true);
+   place(staticGroup,wall,m,center,y-.5*d,r.flat);
+  }
+ }
+ for(let n=1-L.floor;n<=Math.ceil(r.turns);n++){
   const y=n*h;
-  place(staticGroup,new T.CylinderGeometry(core+.29,core+.29,.28,24),concrete,center,y-.07,r.flat);
-  place(staticGroup,new T.CylinderGeometry(core+.34,core+.34,.071,24),mint,center,y+.10,r.flat);
+  disk(staticGroup,core+.23,.32,y+.06,cap);
+  disk(staticGroup,core+.26,.057,y+.108,mint);
   for(let i=0;i<4;i++){
    const a=i*PI/2;
-   sign(staticGroup,(L.floor+n)+'F','PARK',1.86,1.35,center+Math.sin(a)*(core+.08),y+1.58,r.flat+Math.cos(a)*(core+.08),a,'#184355','#d2fdf7');
+   sign(staticGroup,(L.floor+n)+'F','PARK',1.76,1.18,center+Math.sin(a)*(core+.09),y+1.65,r.flat+Math.cos(a)*(core+.09),a,'#153646','#cbf8ed');
   }
+  if(n>=0)continue;
+  disk(staticGroup,outer,.29,y,topMask);
+  levelRim(outer+.025,y-.032,cap,.17,.1);
+  levelRim(outer-.044,y+.06,paint,.074,.19);
+  levelRim(outer-.27,y+.73,rail,.81,.21);
+  levelRim(outer-.27,y+.81,mint,.071,.212);
+  levelRim(radius-s+.12,y+.014,concrete,0,.074);
+  // A painted circulation lane and real parking stalls on the floor below.
+  // Shadow bands deepen the recess along the base of the service tower.
+  levelRim(core+.88,y+.011,bearing,0,.93);
+  levelRim(core+1.12,y+.014,shadow,0,.26);
+  levelRim(radius+s-.09,y+.014,finish,0,2*s-.29);
+  levelRim(radius+s-.16,y+.019,concrete,0,.084);
+  if(n===-1)for(let i=0;i<stations.length;i++){
+   const frame=stations[i];if(frame.tier)continue;
+   const z=frame.z;
+   const a=surface(L,dir*(s-.18),z);
+   const gutter=surface(L,-dir*(s-.17),z);
+   box(staticGroup,shadow,2*s-.33,.018,.66,frame.mid.x,y+.021,frame.mid.z,frame.mid.h);
+   box(staticGroup,concrete,.76,.036,.10,a.x,y+.037,a.z,a.h);
+   for(let k=-1;k<=1;k++)box(staticGroup,paint,.14,.026,.16,
+    gutter.x+k*.21*Math.sin(gutter.h),y+.033,gutter.z+k*.21*Math.cos(gutter.h),gutter.h);
+   if(i%3===0)continue;
+   const u=surface(L,0,z+span/helixFrameCount*.5);
+   const o=new T.Group();o.position.set(u.x,y+.035,u.z);o.rotation.y=u.h;staticGroup.add(o);
+   const body=[0x2f5263,0x9bacae,0x813c3b,0x3b537a][(i+L.floor)%4];
+   for(const q of [-1,1])box(o,concrete,4.43,.01,.07,0,0,q*1.43);
+   box(o,bearing,4.56,.07,2.1,0,.034,0);
+   box(o,rail,4.03,.32,1.70,0,.19,0);
+   box(o,body,4.21,.58,1.76,0,.616,0);
+   box(o,bearing,2.54,.42,1.61,.08,.971,0);
+   box(o,body,1.87,.16,1.56,.1,1.195,0);
+   for(const q of [-1,1]){
+    const shade=box(o,dark,.51,.073,1.58,.08+q*1.05,1.11,0);
+    shade.rotation.z=-q*.69;
+    box(o,ivory,.14,.106,.41,-2.081,.732,q*.61);
+    box(o,0xc24c3c,.14,.137,.39,2.081,.716,q*.64);
+   }
+  }
+  // The parking structure has aligned, numbered decks and external fins.
+  for(let i=0;i<36;i++){
+   const a=i*TAU/36,u=Math.sin(a),v=Math.cos(a),rad=outer-.34;
+   const x=center+u*rad,z=r.flat+v*rad;
+   box(staticGroup,cap,.12,.48,.12,x,y+.99,z,a);
+   if(i%3===0)box(staticGroup,led,.144,.11,.16,x,y+1.18,z,a);
+   box(staticGroup,i%6===0?paint:finish,.12,.023,.61,x-u*.93,y+.013,z-v*.93,a);
+  }
+  levelRim(outer-.31,y+1.25,rail,.07,.074);
+ }
+ // Structural detailing measured down from the slab soffit. The column
+ // head, bearing pad, transverse beam and slab overlap by a few millimetres.
+ function pier(group,node,base,top,m=cap){
+  const length=top-base;
+  if(length<.08)return;
+  const {x,z,h:a}=node;
+  // Chamfered pier corners and a wider flared haunch meet the beam.
+  place(group,new T.CylinderGeometry(.51,.51,length,8),m,x,base+length*.5,z,a+PI/8);
+  const head=place(group,new T.CylinderGeometry(.725,.50,.56,8),cap,x,top-.39,z,a+PI/8);
+  head.scale.z=1.16;
+  for(const side of [-1,1]){
+   const u=side*.47;
+   box(group,shadow,.027,length-.48,.116,x+u*Math.cos(a),base+length*.5,z-u*Math.sin(a),a);
+  }
+  box(group,shadow,1.06,.17,1.08,x,base+.085,z,a);
+  box(group,concrete,.924,.23,.93,x,base+.275,z,a);
+  place(group,new T.CylinderGeometry(.527,.527,.118,8),paint,x,base+.585,z,a+PI/8);
+  place(group,new T.CylinderGeometry(.527,.527,.042,8),paint,x,base+.745,z,a+PI/8);
+  box(group,finish,1.15,.24,1.28,x,top-.185,z,a);
+  box(group,bearing,1.12,.114,1.20,x,top-.052,z,a);
+ }
+ for(const b of stations)if(!b.tier){
+  // Each fixed shaft is continuous to grade, including under a cantilever.
+  for(const a of [b.inner,b.outer]){
+   pier(staticGroup,a,street+.095,-h-.25);
+   for(let j=2;j<L.floor;j++){
+    box(staticGroup,paint,.86,.18,.862,a.x,-h*j+.62,a.z,a.h);
+    box(staticGroup,cap,1.18,.36,1.06,a.x,-h*j-.46,a.z,a.h);
+   }
+  }
+ }
+ // Tangent landing. The stop wall and the entire straight have a plinth.
+ box(staticGroup,cap,s*2+.51,.47,r.flat+.75,0,-.398,(r.flat-.75)*.5);
+ for(const z of [.28,r.flat*.52,r.flat-.24]){
+  box(staticGroup,shadow,2*s+.61,.35,.73,0,-.78,z);
+  for(const d of [-1,1]){
+   const a={x:d*(s-.43),z,h:0};
+   const below=Math.hypot(a.x-center,a.z-r.flat)>outer-.94;
+   pier(staticGroup,a,below?street+.10:-h-.1,-.95);
+  }
+ }
+ // End cap closes the service entry behind the spawn.
+ const stop=new T.Group(),edge=surface(L,0,r.end);
+ stop.position.set(edge.x,edge.y,edge.z);stop.rotation.y=edge.h;
+ box(stop,cap,s*2+.44,1.14,.29,0,.272,.05);
+ box(stop,rail,s*2+.46,.084,.37,0,.84,.05);
+ for(let k=-3;k<=3;k++){
+  const a=box(stop,k%2?ivory:paint,.26,.49,.044,k*.69,.47,-.116);a.rotation.z=.47;
  }
  // Separate runs make a cutaway possible in chase view without touching physics.
  const len=span/9,cutoff=r.end;
@@ -336,6 +414,15 @@ function spiral(staticGroup,L,K,deck){
   strip(g,L,cavity,start,end,-s-.21,s+.21,-.285);
   for(const d of [-1,1]){
    const x=d*s;
+   // The outside edge beam is continuous between piers. Its outer
+   // web covers the bearings in the view down into the lift well.
+   const lip=x+d*1.26;
+   strip(g,L,cap,start,end,Math.min(x,lip),Math.max(x,lip),-.153);
+   strip(g,L,cavity,start,end,lip,lip,-.64,-.149);
+   strip(g,L,shadow,start,end,lip+d*.016,lip+d*.016,-.46,-.26);
+   strip(g,L,cap,start,end,lip+d*.018,lip+d*.018,-.68,-.593);
+   strip(g,L,cavity,start,end,Math.min(x,lip),Math.max(x,lip),-.666);
+   strip(g,L,shadow,start,end,x-d*.185-.039,x-d*.185+.039,.008);
    strip(g,L,cavity,start,end,x+d*.2,x+d*.2,-.29,.48);
    strip(g,L,cavity,start,end,x,x,0,.47);
    strip(g,L,concrete,start,end,Math.min(x,x+d*.22),Math.max(x,x+d*.22),.475);
@@ -366,34 +453,42 @@ function spiral(staticGroup,L,K,deck){
    for(const d of [-1,1])box(o,ivory,.09,.014,.65,d*.185,.003,0,d*.6);
    box(o,ivory,.086,.014,.84,0,0,.42);
   }
-  const points=Math.ceil(start/5.4);
-  for(let i=points;i*5.4<end;i++){
-   const z=i*5.4+.22;
-   if(z<2)continue;
-   const f=surface(L,0,z),no=L.floor+Math.ceil(Math.max(0,z-r.flat)/span);
-   const d=Math.sign(r.k),c=surface(L,d*s,z);
-   if(i%2===1){
-    box(g,concrete,.26,1.92,.20,c.x,c.y+.95,c.z,c.h);
-    sign(g,String(no)+'F','↓  P'+L.floor,1.21,.74,c.x,c.y+1.61,c.z,c.h-d*PI/2,'#164c56');
+  for(const b of stations){
+   if(b.z<start||b.z>=end)continue;
+   const a=b.mid.h,m=b.mid;
+   const mid=surface(L,b.cantilever?dir*.45:0,b.z);
+   box(g,shadow,2*s+(b.cantilever?.81:2.48),.33,.81,mid.x,mid.y-.444,mid.z,a);
+   box(g,cap,2*s+(b.cantilever?.78:2.26),.115,.68,mid.x,mid.y-.648,mid.z,a);
+   // The inner and outer uprights end at the same radial crosshead.
+   for(const post of (b.cantilever?[b.inner]:[b.inner,b.outer])){
+    pier(g,post,b.foot-(b.tier?.48:.036),m.y-.694);
+    if(b.tier){
+     // A bracket on the lower deck catches the upper shaft. No hanging toe.
+     const foot=surface(L,post===b.inner?dir*s:-dir*s,b.z);
+     box(g,cap,1.97,.27,.98,foot.x,b.foot-.372,foot.z,a);
+    }
+    const sign=post===b.inner?dir:-dir;
+    const knee=surface(L,sign*(s+.18),b.z);
+    const o=box(g,cap,.29,1.31,.49,knee.x,m.y-1.08,knee.z,a);
+    o.rotateZ(sign*.81);
    }
-   const col=surface(L,d*(s+.56),z);
-   if(z>=r.flat-.15){
-    box(g,concrete,.74,h+.1,.78,col.x,col.y-h/2,col.z,col.h);
-    box(g,paint,.8,.35,.82,col.x,col.y-.52,col.z,col.h);
-    box(g,shadow,s*2+.5,.27,.36,f.x,f.y-.36,f.z,f.h);
+   // A lamp under each beam and a flush transverse expansion joint.
+   box(g,led,1.66,.053,.16,m.x,m.y-.728,m.z,a);
+   if(b.z>r.flat+.5){
+    box(g,dark,2*s-.08,.015,.056,m.x,m.y-.004,m.z,a);
+    for(const d of [-1,1]){
+     const u=surface(L,d*(s-.102),b.z);
+     const drain=box(g,rail,.176,.023,.53,u.x,u.y+.003,u.z,a);
+     drain.rotateX(-Math.atan(roadGrade(L,b.z)));
+     for(let i=-2;i<=2;i++){
+      const v=surface(L,d*(s-.102),b.z+i*.088);
+      box(g,dark,.135,.018,.039,v.x,v.y+.019,v.z,a);
+     }
+    }
    }
   }
+  if(end===cutoff)g.add(stop);
   batchScenery(g);
- }
- // Lower levels continue underneath the approach. They stop at the centre
- // atrium and never intersect the straight parking bay at the landing.
- for(let k=1;k<=2;k++){
-  const off=-k*h;
-  strip(staticGroup,L,concrete,r.flat,r.flat+span,-s-.25,s+.25,off-.22);
-  for(const d of [-1,1]){
-   strip(staticGroup,L,cavity,r.flat,r.flat+span,d*s,d*s,off-.36,off+.4);
-   strip(staticGroup,L,mint,r.flat,r.flat+span,d*s-.036,d*s+.036,off+.44);
-  }
  }
  return decks;
 }
@@ -404,7 +499,8 @@ export function buildArchitecture(p,L,roadMaterial){
  if(L.scene==='roof')rooftop(p,L,K);
  if(L.ramp)decks.push(...spiral(p,L,K,roadMaterial));
  for(const g of cutaways)batchScenery(g);
- return {cutaways,decks};
+ const district=L.ramp||L.scene==='roof'?buildDistrict(L):null;
+ return {cutaways,decks,district};
 }
 export function setCutaway(parts,L,z,chase){
  if(!parts)return;
@@ -412,6 +508,6 @@ export function setCutaway(parts,L,z,chase){
  if(!L.ramp)return;
  const span=TAU*L.ramp.radius;
  for(const {g,start,end} of parts.decks){
-  g.visible=!chase||start<z+span*.59&&end>z-span*.9;
+  g.visible=!chase||start<z+span*.54;
  }
 }

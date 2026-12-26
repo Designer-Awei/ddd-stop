@@ -272,7 +272,7 @@ export class ParkingRender{
   this.pred.count=count;this.pred.instanceMatrix.needsUpdate=true;
  }
  setLevel(s){if(this.levelIndex===s.levelIndex&&this.lastCar===s.carIndex)return;this.levelIndex=s.levelIndex;this.lastCar=s.carIndex;this.viewDirty=true;disposeTree(this.parking,this.showroom);this.parking.clear();let level=s.level,truck=level.truck,road=roadEnd(level),T=THEMES[level.theme??0];let w=level.side*2;this.road=road;this.shake=0;this.wallPanels=[];this.signal=[];
- this.scene.background.setHex(T.sky);this.sky.setTheme(level.theme??0);this.scene.environmentIntensity=level.theme===1?.38:.68;this.scene.fog.color.setHex(T.fog);this.scene.fog.near=24;this.scene.fog.far=78;this.hemi.color.setHex(T.hemi);this.hemi.groundColor.setHex(T.bounce);this.hemi.intensity=level.theme===1?1.65:1.9;this.light.color.setHex(T.light);this.light.intensity=T.sun;this.rim.color.setHex(level.theme===1?0xd073ff:level.theme===2?0xffad69:0xbadaff);this.rim.intensity=T.fill;this.renderer.toneMappingExposure=T.exposure;
+ this.scene.background.setHex(T.sky);this.sky.setTheme(level.theme??0,['spiral','roof','alley','basement'].includes(level.scene));this.scene.environmentIntensity=level.theme===1?.38:.68;this.scene.fog.color.setHex(T.fog);this.scene.fog.near=24;this.scene.fog.far=78;this.hemi.color.setHex(T.hemi);this.hemi.groundColor.setHex(T.bounce);this.hemi.intensity=level.theme===1?1.65:1.9;this.light.color.setHex(T.light);this.light.intensity=T.sun;this.rim.color.setHex(level.theme===1?0xd073ff:level.theme===2?0xffad69:0xbadaff);this.rim.intensity=T.fill;this.renderer.toneMappingExposure=T.exposure;
  const garage=level.scene==='basement',alley=level.scene==='alley',ramp=level.ramp;
   this.light.position.set(-7,17,9);this.light.target.position.set(0,0,7);
   if(ramp){
@@ -284,7 +284,13 @@ export class ParkingRender{
    this.light.color.setHex(0xe6eceb);this.light.intensity=1.26;this.scene.fog.far=39;
   }
   if(alley)this.hemi.intensity+=.25;
-  if(ramp||level.scene==='roof')this.scene.fog.far=117;
+  const high=!!ramp||level.scene==='roof';
+  for(const cam of [this.cam,this.cockpit.driver,this.cockpit.rear]){
+   cam.far=high?310:120;cam.updateProjectionMatrix();
+  }
+  if(high){
+   this.scene.fog.near=13;this.scene.fog.far=ramp?142:135+level.floor*2.15;
+  }
   let {tex,bump}=roadTextures(level.theme??0);tex.userData.persistent=true;bump.userData.persistent=true;
  let f=mat(level.theme===1?0x6b788c:0x83898f,.06,level.theme===1?.59:.87,{map:tex,bumpMap:bump,bumpScale:.019});if(!ramp)box(this.parking,w+.5,.18,road+3,f,0,-.11,road/2+1,0,false);photoscannedRoad().then(({albedo,height})=>{if(this.levelIndex!==s.levelIndex||this.lastCar!==s.carIndex)return;f.map=albedo;f.bumpMap=height;f.bumpScale=.031;f.color.setHex(garage?0xa0b5c1:level.theme===1?0x7d8fc4:level.theme===2?0xe9c1ab:0xf4f5ff);f.needsUpdate=true;this.viewDirty=true;}).catch(()=>{});
  let frame=mat(T.frame,.25,.60),base=mat(T.base,.04,.79),linewhite=mat(T.white,0,.78),yellow=mat(T.accent,.04,.67),redline=mat(0xe44e43,.03,.68),wall=mat(T.wall,.06,.77),black=mat(T.trim,.22,.66);
@@ -316,6 +322,7 @@ export class ParkingRender{
  // Bake stationary scene geometry into a few shared-material draw batches;
  // wall panels and LEDs stay individually addressable for collisions/proximity.
  const keep=[...this.wallPanels,...this.signal.map(v=>v.mesh)];keep.forEach(o=>o.removeFromParent());this.sceneryBatches=batchScenery(this.parking);keep.forEach(o=>this.parking.add(o));
+ if(this.parts.district)this.parking.add(this.parts.district);
  for(const g of this.parts.cutaways)this.parking.add(g);
   for(const {g} of this.parts.decks)this.parking.add(g);
   if(garage)for(let z of [3.25,9.2]){
@@ -351,6 +358,7 @@ export class ParkingRender{
   const f=bs[0],r=bs.at(-1),x=mixPoint(f.x,r.x),z=mixPoint(f.z,r.z);
   function mixPoint(p,q){return p+(q-p)*.615;}
   const cam=this.finishCam??=new THREE.PerspectiveCamera(36,a,.08,150);
+  cam.far=s.level.ramp||s.level.scene==='roof'?310:150;
   const h=truck?1.42:.58;
   const offset=truck?[10,4.66,9.75]:tight?[2.39,4.40,6.41]:[5.53,1.58,4.56];
   const dist=Math.hypot(...offset),size=truck?10.4:tight?4.36:4.96;

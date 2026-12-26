@@ -257,6 +257,17 @@ All seven venue trajectories verified, including trailer articulation and a cont
 QA-courses.mjs exit=0
 Stable, distinct and clear at spawn: 85 types 9 themes 3 venues 7
 Driving checks: { ok: 301, minScore: 453, failed: 0 } []
+QA-district.mjs exit=0
+{
+  stages: 600,
+  blocks: 7568,
+  parcels: 9252,
+  decks: 1594,
+  shafts: 3015,
+  turns: 5,
+  styles: 4,
+  handed: 2
+}
 QA-guide.mjs exit=0
 Guide QA: 1.60m eye, walking 1.8m/s, jump apex 0.623 m; solid walls, narrow gap, body collision (car/trailer), walking into parked car blocked.
 QA-realtime.mjs exit=0

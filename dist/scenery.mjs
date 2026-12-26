@@ -183,7 +183,7 @@ export function seatOnRoad(body,width,length){
  o.receiveShadow=false;o.renderOrder=-1;
 }
 export function createSky(scene){
- const uniforms={imageMap:{value:null},skyTint:{value:new T.Color(0x2494da)},water:{value:new T.Color(0x0098d2)},ready:{value:0}};
+ const uniforms={city:{value:0},haze:{value:new T.Color()},imageMap:{value:null},skyTint:{value:new T.Color(0x2494da)},water:{value:new T.Color(0x0098d2)},ready:{value:0}};
  const material=new T.ShaderMaterial({uniforms,depthWrite:false,depthTest:false,fog:false,toneMapped:false,
  vertexShader:`varying vec3 ray;
  void main(){
@@ -192,7 +192,7 @@ export function createSky(scene){
   ray=vec3((position.xy+center)/focal,-1.)*mat3(viewMatrix);
   gl_Position=vec4(position.xy,1.,1.);
  }`,
- fragmentShader:`varying vec3 ray;uniform vec3 skyTint,water;uniform sampler2D imageMap;uniform float ready;
+ fragmentShader:`varying vec3 ray;uniform vec3 skyTint,water,haze;uniform float city;uniform sampler2D imageMap;uniform float ready;
  void main(){
   vec3 d=normalize(ray);
   // Keep prominent landmarks unique. Wrap the opposite, open-water
@@ -213,13 +213,17 @@ export function createSky(scene){
   vec3 reflected=texture2D(imageMap,vec2(refl,.563+.010*ripple)).rgb;
   vec3 surface=mix(water,reflected,.4-.21*down)*(.92+waves+down*.32+glint*.53);
   base=mix(base,surface,smoothstep(.016,.053,down));
+  // Urban horizons fade into the same haze as the furthest buildings.
+  // Never project a sea reflection through a city street or a service lane.
+  base=mix(base,haze,city*(1.-smoothstep(.012,.31,d.y))*.97);
   gl_FragColor=vec4(mix(skyTint,base,ready),1.);
   #include <colorspace_fragment>
  }`});
  const dome=new T.Mesh(new T.PlaneGeometry(2,2),material);
  dome.renderOrder=-1000;dome.frustumCulled=false;scene.add(dome);
  const cache=new Map(),loader=new T.TextureLoader();let current=0;
- return {setTheme(index){
+ return {setTheme(index,city=false){
+  uniforms.city.value=+city;uniforms.haze.value.setHex(THEMES[index].fog);
   current=index;uniforms.water.value.setHex([0x128bc1,0x162855,0x896f80][index]);
   uniforms.skyTint.value.setHex([0x1973ce,0x060c36,0x737493][index]);
   if(!cache.has(index)){
