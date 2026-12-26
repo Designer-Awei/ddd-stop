@@ -1,9 +1,11 @@
+import {stageAt} from './dist/courses.mjs';
+const levels=Array.from({length:6},(_,i)=>stageAt(i));
 // V8 model, lighting, static geometry and opening-camera regressions.
 import assert from 'node:assert/strict';
 import * as T from './dist/vendor/three.module.min.js';
 import {makeCar,makeTruck,createDriveLamps} from './dist/vehicle.mjs';
 import {batchScenery} from './dist/scenery.mjs';
-import {cars,levels,state,boxes,corners,step} from './dist/physics.mjs';
+import {cars,state,boxes,corners,step} from './dist/physics.mjs';
 import {ParkingRender} from './dist/render.mjs';
 
 const ctx={createLinearGradient(){return {addColorStop(){}}},createRadialGradient(){return {addColorStop(){}}},

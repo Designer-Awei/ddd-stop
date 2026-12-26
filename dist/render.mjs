@@ -1,5 +1,9 @@
+import {surface,carPose,roadGrade,roadEnd} from './road.mjs';
+import {buildArchitecture,setCutaway} from './buildings.mjs';
+import {tr} from './i18n.mjs';
 import * as THREE from './vendor/three.module.min.js';
-import {levels,cars,boxes,clearance,clamp,lerp,predictRearPath} from './physics.mjs';
+import {stageAt,compactLabel} from './courses.mjs';
+import {cars,boxes,clearance,clamp,lerp,predictRearPath} from './physics.mjs';
 import {makePedestrian,posePedestrian} from './pedestrian.mjs';
 import {EYE_HEIGHT} from './guide.mjs';
 import {Cockpit} from './cockpit.mjs';
@@ -64,7 +68,7 @@ function disposeTree(g,showroom){
  }
 }
 export class ParkingRender{
- constructor(root){this.root=root;this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0x233633);this.scene.fog=new THREE.Fog(0x233633,40,100);this.scene.environment=envTexture();this.scene.environmentIntensity=.85;measuredEnvironment().then(tex=>{let old=this.scene.environment;this.scene.environment=tex;this.viewDirty=true;this.scene.environmentIntensity=this.levelIndex>=0&&levels[this.levelIndex].theme===1?.42:.82;old?.dispose();}).catch(()=>{});this.sky=createSky(this.scene);this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});this.baseDpr=Math.min(Math.max(devicePixelRatio,1.12),1.85);this.dpr=this.baseDpr;this.renderer.setPixelRatio(this.dpr);this.frameAvg=1/60;this.perfClock=0;this.idleClock=0;this.viewDirty=true;this.lastView=-1;this.lastGear='';this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;this.shadowAge=0;this.lastShadow=[Infinity,Infinity,Infinity];this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.1;this.renderer.domElement.classList.add('webgl');
+ constructor(root){this.root=root;this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0x233633);this.scene.fog=new THREE.Fog(0x233633,40,100);this.scene.environment=envTexture();this.scene.environmentIntensity=.85;measuredEnvironment().then(tex=>{let old=this.scene.environment;this.scene.environment=tex;this.viewDirty=true;this.scene.environmentIntensity=this.levelIndex>=0&&stageAt(this.levelIndex).theme===1?.42:.82;old?.dispose();}).catch(()=>{});this.sky=createSky(this.scene);this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});this.baseDpr=Math.min(Math.max(devicePixelRatio,1.12),1.85);this.dpr=this.baseDpr;this.renderer.setPixelRatio(this.dpr);this.frameAvg=1/60;this.perfClock=0;this.idleClock=0;this.viewDirty=true;this.lastView=-1;this.lastGear='';this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;this.shadowAge=0;this.lastShadow=[Infinity,Infinity,Infinity];this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.1;this.renderer.domElement.classList.add('webgl');
  // Three.js handles GPU recreation; keep the canvas and scene, and force
  // a fresh shot and shadow pass on restoration rather than a stale preview.
  this.renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();this.contextLost=true;});
@@ -239,8 +243,8 @@ export class ParkingRender{
    o.visible=glow>.008;
    if(!o.visible)return;
    const sn=Math.sin(b.h),cs=Math.cos(b.h);
-   o.position.set(b.x+side*cs+offset*sn,.008,b.z-side*sn+offset*cs);
-   o.rotation.set(-Math.PI/2,b.h,0,'YXZ');o.material.opacity=glow;
+   o.position.set(b.x+side*cs+offset*sn,b.y+.012-(b.pitch||0)*offset,b.z-side*sn+offset*cs);
+   o.rotation.set(-Math.PI/2+b.pitch,b.h,b.roll,'YXZ');o.material.opacity=glow;
   };
   for(let i=0;i<2;i++){
    const sign=i===0?-1:1;
@@ -259,40 +263,66 @@ export class ParkingRender{
    for(const side of ['left','right']){
     const a=steps[i-1][side],b=steps[i][side];
     if(Math.min(a.z,b.z)<.17||Math.abs(b.x)>=as.level.side)continue;
-    mat.makeRotationY(Math.atan2(a.x-b.x,a.z-b.z));mat.setPosition(b.x,.052,b.z);
+    const p=surface(as.level,a.x,a.z),q=surface(as.level,b.x,b.z);
+    mat.makeRotationY(Math.atan2(p.x-q.x,p.z-q.z));mat.setPosition(q.x,q.y+.052,q.z);
     this.pred.setMatrixAt(count++,mat);
    }
   }
   this.predM.color.setHex(dist<=as.level.tol?0xc4fa71:0x9af3eb);
   this.pred.count=count;this.pred.instanceMatrix.needsUpdate=true;
  }
- setLevel(s){if(this.levelIndex===s.levelIndex&&this.lastCar===s.carIndex)return;this.levelIndex=s.levelIndex;this.lastCar=s.carIndex;this.viewDirty=true;disposeTree(this.parking,this.showroom);this.parking.clear();let level=s.level,truck=level.truck,road=truck?24:15,T=THEMES[level.theme??0];let w=level.side*2;this.road=road;this.shake=0;this.wallPanels=[];this.signal=[];
+ setLevel(s){if(this.levelIndex===s.levelIndex&&this.lastCar===s.carIndex)return;this.levelIndex=s.levelIndex;this.lastCar=s.carIndex;this.viewDirty=true;disposeTree(this.parking,this.showroom);this.parking.clear();let level=s.level,truck=level.truck,road=roadEnd(level),T=THEMES[level.theme??0];let w=level.side*2;this.road=road;this.shake=0;this.wallPanels=[];this.signal=[];
  this.scene.background.setHex(T.sky);this.sky.setTheme(level.theme??0);this.scene.environmentIntensity=level.theme===1?.38:.68;this.scene.fog.color.setHex(T.fog);this.scene.fog.near=24;this.scene.fog.far=78;this.hemi.color.setHex(T.hemi);this.hemi.groundColor.setHex(T.bounce);this.hemi.intensity=level.theme===1?1.65:1.9;this.light.color.setHex(T.light);this.light.intensity=T.sun;this.rim.color.setHex(level.theme===1?0xd073ff:level.theme===2?0xffad69:0xbadaff);this.rim.intensity=T.fill;this.renderer.toneMappingExposure=T.exposure;
- let {tex,bump}=roadTextures(level.theme??0);tex.userData.persistent=true;bump.userData.persistent=true;
- let f=mat(level.theme===1?0x6b788c:0x83898f,.06,level.theme===1?.59:.87,{map:tex,bumpMap:bump,bumpScale:.019});box(this.parking,w+.5,.18,road+3,f,0,-.11,road/2+1,0,false);photoscannedRoad().then(({albedo,height})=>{if(this.levelIndex!==s.levelIndex)return;f.map=albedo;f.bumpMap=height;f.bumpScale=.031;f.color.setHex(level.theme===1?0x7d8fc4:level.theme===2?0xe9c1ab:0xf4f5ff);f.needsUpdate=true;this.viewDirty=true;}).catch(()=>{});
+ const garage=level.scene==='basement',alley=level.scene==='alley',ramp=level.ramp;
+  this.light.position.set(-7,17,9);this.light.target.position.set(0,0,7);
+  if(ramp){
+   const cx=1/ramp.k;this.light.position.set(cx-8,23,ramp.flat+8);this.light.target.position.set(cx,3,ramp.flat);
+  }
+  if(garage){
+   this.hemi.color.setHex(0xd9ecff);this.hemi.groundColor.setHex(0x768a91);this.hemi.intensity=1.58;
+   this.rim.color.setHex(0xc7eaff);this.rim.intensity=.89;
+   this.light.color.setHex(0xe6eceb);this.light.intensity=1.26;this.scene.fog.far=39;
+  }
+  if(alley)this.hemi.intensity+=.25;
+  if(ramp||level.scene==='roof')this.scene.fog.far=117;
+  let {tex,bump}=roadTextures(level.theme??0);tex.userData.persistent=true;bump.userData.persistent=true;
+ let f=mat(level.theme===1?0x6b788c:0x83898f,.06,level.theme===1?.59:.87,{map:tex,bumpMap:bump,bumpScale:.019});if(!ramp)box(this.parking,w+.5,.18,road+3,f,0,-.11,road/2+1,0,false);photoscannedRoad().then(({albedo,height})=>{if(this.levelIndex!==s.levelIndex||this.lastCar!==s.carIndex)return;f.map=albedo;f.bumpMap=height;f.bumpScale=.031;f.color.setHex(garage?0xa0b5c1:level.theme===1?0x7d8fc4:level.theme===2?0xe9c1ab:0xf4f5ff);f.needsUpdate=true;this.viewDirty=true;}).catch(()=>{});
  let frame=mat(T.frame,.25,.60),base=mat(T.base,.04,.79),linewhite=mat(T.white,0,.78),yellow=mat(T.accent,.04,.67),redline=mat(0xe44e43,.03,.68),wall=mat(T.wall,.06,.77),black=mat(T.trim,.22,.66);
- let decor=new THREE.Group();this.parking.add(decor);streetscape(decor,s,T,road);roadDecals(this.parking,s,road);
+ if(['coast','night','port'].includes(level.scene)){
+   let decor=new THREE.Group();this.parking.add(decor);streetscape(decor,s,T,road);roadDecals(this.parking,s,road);
+  }
+  this.parts=buildArchitecture(this.parking,level,f);
+  if(garage){wall.color.setHex(0x9baab4);yellow.color.setHex(level.accent);frame.color.setHex(0x313b46);}
+  if(alley){wall.color.setHex(0xb3ab94);frame.color.setHex(0x53595e);}
   // Dock structure and wall face, low side barriers avoid hiding the vehicle.
- for(let i=0;i<9;i++){let ww=(w+.5)/9;let p=box(this.parking,ww-.025,2.18,.48,wall,-(w+.5)/2+ww*(i+.5),1.09,-.24);this.wallPanels.push(p);}box(this.parking,w+.61,.15,.65,frame,0,2.13,-.25);box(this.parking,w,.27,.13,black,0,.15,.035);box(this.parking,w,.065,.10,yellow,0,.64,.072);for(let i=-3;i<=3;i++){let x=i*(w/7);box(this.parking,.035,1.52,.027,frame,x,1.25,.025,0,false);}for(let side of [-1,1]){box(this.parking,.20,side>0?.16:.52,road,frame,side*(level.side+.12),side>0?.08:.26,road/2);box(this.parking,.27,.07,road,mat(T.wall,.12,.62),side*(level.side+.12),side>0?.19:.55,road/2);for(let z of (side>0?[]:[0.7,road*.47,road-.8])){box(this.parking,.40,.82,.40,base,side*(level.side-.04),.41,z);box(this.parking,.44,.10,.44,yellow,side*(level.side-.04),.88,z);} }
- let signW=truck?3.9:3.2;box(this.parking,signW+.12,.71,.12,frame,0,1.57,.075);sign(this.parking,`P-${String(s.levelIndex+1).padStart(2,'0')}`,T.name,signW,.65,0,1.57,.144,0,s.level.theme===1?'#27347c':'#163449','#fff2ce');
- for(let x of [-w*.36,w*.36]){box(this.parking,1.3,.68,.06,black,x,1.43,.056);for(let i=0;i<5;i++){let sl=box(this.parking,.16,.42,.025,i%2?black:yellow,x-.48+i*.24,1.43,.099);sl.rotation.z=-.36;}box(this.parking,1.28,.07,.1,mat(0xc2f3b2,0,.4,{emissive:0xc0e6ad,emissiveIntensity:.45}),x,.97,.09);}
+ for(let i=0;i<9;i++){let ww=(w+.5)/9;let p=box(this.parking,ww-.025,2.18,.48,wall,-(w+.5)/2+ww*(i+.5),1.09,-.24);this.wallPanels.push(p);}box(this.parking,w+.61,.15,.65,frame,0,2.13,-.25);box(this.parking,w,.27,.13,black,0,.15,.035);box(this.parking,w,.065,.10,yellow,0,.64,.072);for(let i=-3;i<=3;i++){let x=i*(w/7);box(this.parking,.035,1.52,.027,frame,x,1.25,.025,0,false);}if(!ramp&&!alley&&level.scene!=='roof')for(let side of [-1,1]){box(this.parking,.20,side>0?.16:.52,road,frame,side*(level.side+.12),side>0?.08:.26,road/2);box(this.parking,.27,.07,road,mat(T.wall,.12,.62),side*(level.side+.12),side>0?.19:.55,road/2);for(let z of (side>0?[]:[0.7,road*.47,road-.8])){box(this.parking,.40,.82,.40,base,side*(level.side-.04),.41,z);box(this.parking,.44,.10,.44,yellow,side*(level.side-.04),.88,z);} }
+ let signW=truck?3.9:w<7?2.35:3.2;box(this.parking,signW+.12,.71,.12,frame,0,1.57,.075);sign(this.parking,`P-${compactLabel(s.levelIndex,7)}`,tr(level.venue),signW,.65,0,1.57,.144,0,s.level.theme===1?'#27347c':'#163449','#fff2ce');
+ if(w>7)for(let x of [-w*.36,w*.36]){box(this.parking,1.3,.68,.06,black,x,1.43,.056);for(let i=0;i<5;i++){let sl=box(this.parking,.16,.42,.025,i%2?black:yellow,x-.48+i*.24,1.43,.099);sl.rotation.z=-.36;}box(this.parking,1.28,.07,.1,mat(0xc2f3b2,0,.4,{emissive:0xc0e6ad,emissiveIntensity:.45}),x,.97,.09);}
  // Sensor light panels on the wall, visibly changing with distance.
- for(let side of [-1,1]){let xx=side*(truck?2.65:s.level.theme===1?1.43:2.20);box(this.parking,.29,.70,.085,black,xx,.86,.07);for(let j=0;j<3;j++){let m=mat(0x37404a,.1,.45,{emissive:0x000000,emissiveIntensity:0});let l=box(this.parking,.205,.14,.045,m,xx,.62+j*.22,.132,0,false);this.signal.push({m,j,mesh:l});}}
- const lane = truck?2.65:s.level.theme===1?1.43:2.2;for(let side of [-1,1]){line(this.parking,[side*lane,.31],[side*lane,road-1],.095,linewhite);if(s.level.theme===1){line(this.parking,[side*4.0,.3],[side*4.0,5.6],.095,linewhite);} }
- for(let i=0;i<road-1;i+=1.45)line(this.parking,[0,i+.2],[0,i+.66],.042,mat(0xb5c99a),.015);
- line(this.parking,[-w*.49,road-.30],[w*.49,road-.30],.10,yellow);line(this.parking,[-lane,level.tol],[lane,level.tol],.055,yellow);line(this.parking,[-lane,.16],[lane,.16],.10,redline);for(let x=-lane+.15;x<lane-.01;x+=.24){let d=box(this.parking,.11,.013,.30,redline,x,.021,.13);d.rotation.y=.44;}
+ for(let side of [-1,1]){let xx=side*(level.lane);box(this.parking,.29,.70,.085,black,xx,.86,.07);for(let j=0;j<3;j++){let m=mat(0x37404a,.1,.45,{emissive:0x000000,emissiveIntensity:0});let l=box(this.parking,.205,.14,.045,m,xx,.62+j*.22,.132,0,false);this.signal.push({m,j,mesh:l});}}
+ const lane = level.lane;if(!ramp)for(let side of [-1,1]){line(this.parking,[side*lane,.31],[side*lane,road-1],.095,linewhite);if(s.level.theme===1&&!alley){line(this.parking,[side*4.0,.3],[side*4.0,5.6],.095,linewhite);} }
+ if(!ramp)for(let i=0;i<road-1;i+=1.45)line(this.parking,[0,i+.2],[0,i+.66],.042,mat(0xb5c99a),.015);
+ if(!ramp)line(this.parking,[-w*.49,road-.30],[w*.49,road-.30],.10,yellow);line(this.parking,[-lane,level.tol],[lane,level.tol],.055,yellow);line(this.parking,[-lane,.16],[lane,.16],.10,redline);for(let x=-lane+.15;x<lane-.01;x+=.24){let d=box(this.parking,.11,.013,.30,redline,x,.021,.13);d.rotation.y=.44;}
  // Ground direction labels, centre arrows and parking bay numbers.
- let groundTex=textureText('R','SLOW', 'transparent','#f3eee0',256,128);let ground=shape(this.parking,new THREE.PlaneGeometry(1.0,.52),new THREE.MeshBasicMaterial({map:groundTex,transparent:true,depthWrite:false}),0,.024,road-2.1,-Math.PI/2,0,0,false);line(this.parking,[0,road-3],[0,road-4.1],.15,linewhite,.031);line(this.parking,[-.33,road-3.65],[0,road-4.1],.13,linewhite,.032);line(this.parking,[.33,road-3.65],[0,road-4.1],.13,linewhite,.032);
- for(let o of level.obstacles){let object;if(o.barrier){object=new THREE.Group();box(object,o.w,.75,o.l,mat(0x7a8c80,.02,.78),0,.375,0);box(object,o.w+.05,.11,o.l,black,0,.78,0);for(let z=-o.l/2+.4;z<o.l/2;z+=.8)box(object,o.w*.8,.035,.24,yellow,0,.841,z);}else object=makeCar({w:o.w,l:o.l,color:o.color},o.color===0x23549c?1:2);if(!o.barrier)seatOnRoad(object,o.w,o.l);object.position.set(o.x,0,o.z);object.rotation.y=o.h;this.parking.add(object);}
+ if(!ramp){let groundTex=textureText('R','SLOW', 'transparent','#f3eee0',256,128);let ground=shape(this.parking,new THREE.PlaneGeometry(1.0,.52),new THREE.MeshBasicMaterial({map:groundTex,transparent:true,depthWrite:false}),0,.024,road-2.1,-Math.PI/2,0,0,false);line(this.parking,[0,road-3],[0,road-4.1],.15,linewhite,.031);line(this.parking,[-.33,road-3.65],[0,road-4.1],.13,linewhite,.032);line(this.parking,[.33,road-3.65],[0,road-4.1],.13,linewhite,.032);
+ }
+ for(let o of level.obstacles){if(o.pillar)continue;let object;if(o.barrier){object=new THREE.Group();box(object,o.w,.75,o.l,mat(0x7a8c80,.02,.78),0,.375,0);box(object,o.w+.05,.11,o.l,black,0,.78,0);for(let z=-o.l/2+.4;z<o.l/2;z+=.8)box(object,o.w*.8,.035,.24,yellow,0,.841,z);}else object=makeCar({w:o.w,l:o.l,color:o.color},o.model);if(!o.barrier)seatOnRoad(object,o.w,o.l);object.position.set(o.x,0,o.z);object.rotation.y=o.h;this.parking.add(object);}
  // Concrete seams, floor drains and safety painted edge areas.
- for(let side of [-1,1])for(let z of [3.6,road-2.5]){let x=side*(level.side-.95);box(this.parking,.55,.025,.88,black,x,.027,z,0,false);for(let j=0;j<7;j++)box(this.parking,.48,.018,.045,steel,x,.047,z-.36+j*.12,0,false);}
+ if(!ramp&&!alley){for(let side of [-1,1])for(let z of [3.6,road-2.5]){let x=side*(level.side-.95);box(this.parking,.55,.025,.88,black,x,.027,z,0,false);for(let j=0;j<7;j++)box(this.parking,.48,.018,.045,steel,x,.047,z-.36+j*.12,0,false);}
  for(let side of [-1,1])for(let z=1.2;z<road-1;z+=2.0)line(this.parking,[side*(level.side-.55),z],[side*(level.side-.55),z+.8],.07,yellow,.019);
  // Safety bollards, cones and small architectural decals outside the playable lane.
  for(let side of [-1,1])for(let z of [1.2,road-1.0]){let cone=new THREE.Group();let x=side*(level.side-.51);box(cone,.34,.055,.34,black,0,.026,0);cyl(cone,.047,.16,.48,mat(0xb96732,0,.62),0,.27,0);cyl(cone,.09,.115,.09,linewhite,0,.25,0);cone.position.set(x,0,z);this.parking.add(cone);}
+ }
  // Bake stationary scene geometry into a few shared-material draw batches;
  // wall panels and LEDs stay individually addressable for collisions/proximity.
  const keep=[...this.wallPanels,...this.signal.map(v=>v.mesh)];keep.forEach(o=>o.removeFromParent());this.sceneryBatches=batchScenery(this.parking);keep.forEach(o=>this.parking.add(o));
- if(level.theme===1){for(let zz of [3.0,road*.65]){let spot=new THREE.SpotLight(0xeacda6,22,13,.72,.65,1.55);spot.position.set(-level.side+.25,4.25,zz);spot.target.position.set(0,.02,zz+.8);this.parking.add(spot,spot.target);}}
+ for(const g of this.parts.cutaways)this.parking.add(g);
+  for(const {g} of this.parts.decks)this.parking.add(g);
+  if(garage)for(let z of [3.25,9.2]){
+   const spot=new THREE.SpotLight(0xe1f6ff,24,10,1.14,.6,1.75);
+   spot.position.set(-1.7,3.17,z);spot.target.position.set(0,0,z+.3);this.parking.add(spot,spot.target);
+  }
+  else if(level.theme===1&&!ramp){for(let zz of [3.0,road*.65]){let spot=new THREE.SpotLight(0xeacda6,22,13,.72,.65,1.55);spot.position.set(-level.side+.25,4.25,zz);spot.target.position.set(0,.02,zz+.8);this.parking.add(spot,spot.target);}}
  this.renderer.shadowMap.needsUpdate=true;this.lastShadow=[Infinity,Infinity,Infinity];
  if(truck){let t=makeTruck();this.player=t.tractor;this.trailer=t.trailer;this.parking.add(this.player,this.trailer);}else{this.trailer=null;this.player=makeCar(s.car,s.carIndex);this.parking.add(this.player);}this.driveLamps.attach(this.trailer??this.player);
  const dimensions=boxes(s);
@@ -307,6 +337,15 @@ export class ParkingRender{
  // Compose the final position independently of the active driving view.
  // The result type occupies the left of a wide frame and the lower area
  // of a portrait frame. This never changes the player's guide or vehicle.
+ trackCamera(cam,as){
+  const L=as.level,r=L.ramp,tall=this.aspect<.97,sign=r?-Math.sign(r.k):1;
+  const d=tall?7.05:6.76;
+  const pos=surface(L,as.x*.68+sign*(tall?.58:L.scene==='alley'?.84:r?2.15:1.36),as.z+d,tall?6.13:5.62);
+  const target=surface(L,as.x*.61,Math.max(.96,as.z-(tall?1.02:1.00)),.64);
+  cam.position.set(pos.x,pos.y,pos.z);cam.lookAt(target.x,target.y,target.z);
+  cam.fov=tall?clamp(2*Math.atan(.34/this.aspect)*180/Math.PI,60,91):54;
+  cam.updateProjectionMatrix();
+ }
  finishShot(bs,s){
   const a=this.aspect,portrait=a<=1,truck=s.level.truck,tight=s.level.theme===1;
   const f=bs[0],r=bs.at(-1),x=mixPoint(f.x,r.x),z=mixPoint(f.z,r.z);
@@ -321,23 +360,34 @@ export class ParkingRender{
   cam.position.set(x+offset[0],h+offset[1],z+offset[2]);
   cam.setViewOffset(this.width,this.height,(.5-cx)*this.width,(.5-cy)*this.height,this.width,this.height);
   cam.lookAt(x,h,z);
+  if(s.level.ramp||['alley','basement','roof'].includes(s.level.scene)){
+   const v=surface(s.level,s.x+.85,s.z+4.64,3.4),anchor=surface(s.level,s.x,s.z,.56);
+   cam.fov=portrait?75:52;cam.position.set(v.x,v.y,v.z);
+   cam.lookAt(anchor.x,anchor.y,anchor.z);cam.updateProjectionMatrix();
+  }
   this.pedestrian.visible=false;
   this.renderer.render(this.scene,cam);
  }
  cycle(){this.camMode=(this.camMode+1)%3;return this.camMode;}
- burst(s,success){let colors=success?[0xe1f79c,0xffcb66,0x98cfaa]:[0xff673c,0xffd84d,0xd4b17c];let back=boxes(s).at(-1);for(let i=0;i<34;i++){let m=new THREE.MeshBasicMaterial({color:colors[i%3],transparent:true});let p=shape(this.effects,new THREE.BoxGeometry(.055,.055,.055),m,back.x+(Math.random()-.5)*back.w,.16+Math.random()*.6,Math.max(.08,s.dist),0,0,0,false);this.confetti.push({p,v:V((Math.random()-.5)*4,1+Math.random()*3,(Math.random()-.1)*4),life:1+Math.random()*.5});}this.shake=success?0:.34;if(!success&&s.hit==='撞墙了！'){let hit=this.wallPanels.reduce((a,b)=>Math.abs(a.position.x-back.x)<Math.abs(b.position.x-back.x)?a:b);hit.visible=false;this.renderer.shadowMap.needsUpdate=true;for(let i=0;i<23;i++){let p=shape(this.effects,new THREE.BoxGeometry(.11+Math.random()*.21,.12+Math.random()*.25,.13+Math.random()*.13),mat(i%4===0?0xa6bb75:0x7c8e82,.05,.8),hit.position.x+(Math.random()-.5)*1.1,.45+Math.random()*1.5,.03,0,0,0);this.confetti.push({p,v:V((Math.random()-.5)*3,Math.random()*2+.6,.8+Math.random()*3),life:1.9+Math.random()*.6});}}}
+ burst(s,success){let colors=success?[0xe1f79c,0xffcb66,0x98cfaa]:[0xff673c,0xffd84d,0xd4b17c];let back=carPose(s.level,boxes(s).at(-1));for(let i=0;i<34;i++){let m=new THREE.MeshBasicMaterial({color:colors[i%3],transparent:true});let p=shape(this.effects,new THREE.BoxGeometry(.055,.055,.055),m,back.x+(Math.random()-.5)*s.car.w,back.y+.16+Math.random()*.6,s.level.ramp?back.z:Math.max(.08,s.dist),0,0,0,false);this.confetti.push({p,v:V((Math.random()-.5)*4,1+Math.random()*3,(Math.random()-.1)*4),life:1+Math.random()*.5});}this.shake=success?0:.34;if(!success&&s.hit==='撞墙了！'){let hit=this.wallPanels.reduce((a,b)=>Math.abs(a.position.x-back.x)<Math.abs(b.position.x-back.x)?a:b);hit.visible=false;this.renderer.shadowMap.needsUpdate=true;for(let i=0;i<23;i++){let p=shape(this.effects,new THREE.BoxGeometry(.11+Math.random()*.21,.12+Math.random()*.25,.13+Math.random()*.13),mat(i%4===0?0xa6bb75:0x7c8e82,.05,.8),hit.position.x+(Math.random()-.5)*1.1,.45+Math.random()*1.5,.03,0,0,0);this.confetti.push({p,v:V((Math.random()-.5)*3,Math.random()*2+.6,.8+Math.random()*3),life:1.9+Math.random()*.6});}}}
  draw(s,dt,anim=s){if(this.contextLost)return;if(this.finished&&this.dpr!==this.baseDpr){this.dpr=this.baseDpr;this.renderer.setPixelRatio(this.dpr);this.perfClock=0;this.viewDirty=true;}this.frameAvg=lerp(this.frameAvg,dt,.05);this.perfClock+=dt;if(this.perfClock>2.5){this.perfClock=0;let want=this.frameAvg>.060?Math.min(this.baseDpr,.80):this.frameAvg>.040?Math.min(this.baseDpr,1.02):this.frameAvg>.027?Math.min(this.baseDpr,1.35):this.baseDpr;if(Math.abs(want-this.dpr)>.16){this.dpr=want;this.renderer.setPixelRatio(want);this.renderer.setSize(this.width,this.height,false);this.cockpit.setQuality(want<1.25);this.viewDirty=true;}}
- if(this.levelIndex!==s.levelIndex||this.lastCar!==s.carIndex)this.setLevel(s);this.renderer.toneMappingExposure=THEMES[s.level.theme].exposure;let as={...s,...anim,t:anim.th??anim.t??s.t};this.shadowAge+=dt;let moved=Math.abs(as.x-this.lastShadow[0])+Math.abs(as.z-this.lastShadow[1])+Math.abs(as.h-this.lastShadow[2]);if(moved>.08&&this.shadowAge>.09||moved>1||moved>.0001&&Math.abs(anim.v)<.01){this.renderer.shadowMap.needsUpdate=true;this.lastShadow=[as.x,as.z,as.h];this.shadowAge=0;}let bs=boxes(as);this.player.position.set(bs[0].x,0,bs[0].z);this.player.rotation.y=bs[0].h;if(this.trailer){this.trailer.position.set(bs[1].x,0,bs[1].z);this.trailer.rotation.y=bs[1].h;}this.wheelrot-=anim.v*dt/.36;for(let o of [this.player,this.trailer].filter(Boolean)){for(let w of o.userData.wheels??[]){w.spin.rotation.x=this.wheelrot*.36/(w.radius||.36);if(w.front)w.hub.rotation.y=-anim.steer;}}
+ if(this.levelIndex!==s.levelIndex||this.lastCar!==s.carIndex)this.setLevel(s);this.renderer.toneMappingExposure=THEMES[s.level.theme].exposure;let as={...s,...anim,t:anim.th??anim.t??s.t};this.shadowAge+=dt;let moved=Math.abs(as.x-this.lastShadow[0])+Math.abs(as.z-this.lastShadow[1])+Math.abs(as.h-this.lastShadow[2]);if(moved>.08&&this.shadowAge>.09||moved>1||moved>.0001&&Math.abs(anim.v)<.01){this.renderer.shadowMap.needsUpdate=true;this.lastShadow=[as.x,as.z,as.h];this.shadowAge=0;}let bs=boxes(as).map(b=>({...b,...carPose(as.level,b)}));
+ setCutaway(this.parts,s.level,as.z,this.camMode===2||this.finished);
+ this.player.position.set(bs[0].x,bs[0].y,bs[0].z);
+ this.player.rotation.set(bs[0].pitch,bs[0].h,bs[0].roll,'YXZ');if(this.trailer){this.trailer.position.set(bs[1].x,0,bs[1].z);this.trailer.rotation.y=bs[1].h;}this.wheelrot-=anim.v*dt/.36;for(let o of [this.player,this.trailer].filter(Boolean)){for(let w of o.userData.wheels??[]){w.spin.rotation.x=this.wheelrot*.36/(w.radius||.36);if(w.front)w.hub.rotation.y=-anim.steer;}}
  const dist=Math.max(.01,clearance(as));this.updateCourse(as,dist);this.lightRoad(as,bs);
  // First-person view follows the player's actual world position (eye height 1.60m).
- let guide=s.guide;posePedestrian(this.pedestrian,guide);const cameraMoved=!this.lastGuide||Math.abs(guide.x-this.lastGuide.x)+Math.abs(guide.z-this.lastGuide.z)+Math.abs(guide.y-this.lastGuide.y)+Math.abs(guide.yaw-this.lastGuide.yaw)+Math.abs(guide.pitch-this.lastGuide.pitch)>.00001;
+ let guide=s.guide;posePedestrian(this.pedestrian,guide);
+ const observer=surface(s.level,guide.x,guide.z,guide.y);this.pedestrian.position.set(observer.x,observer.y,observer.z);const cameraMoved=!this.lastGuide||Math.abs(guide.x-this.lastGuide.x)+Math.abs(guide.z-this.lastGuide.z)+Math.abs(guide.y-this.lastGuide.y)+Math.abs(guide.yaw-this.lastGuide.yaw)+Math.abs(guide.pitch-this.lastGuide.pitch)>.00001;
  this.lastGuide={...guide};if(cameraMoved){this.viewDirty=true;if(this.shadowAge>.09){this.renderer.shadowMap.needsUpdate=true;this.shadowAge=0;}}
  const desiredFov=this.aspect<.96?90:clamp(2*Math.atan(Math.tan(guide.fov*Math.PI/360)/this.aspect)*180/Math.PI,48,116);
  if(this.cam.fov!==desiredFov){this.cam.fov=desiredFov;this.cam.updateProjectionMatrix();}
  let sn=Math.sin(guide.yaw),cs=Math.cos(guide.yaw),cp=Math.cos(guide.pitch);
- this.cam.position.set(guide.x,EYE_HEIGHT+guide.y,guide.z);this.camTarget.set(guide.x+sn*cp*8,EYE_HEIGHT+guide.y+Math.sin(guide.pitch)*8,guide.z+cs*cp*8);this.cam.lookAt(this.camTarget);
+ this.cam.position.set(observer.x,EYE_HEIGHT+observer.y,observer.z);this.camTarget.set(observer.x+sn*cp*8,EYE_HEIGHT+observer.y+Math.sin(guide.pitch)*8,observer.z+cs*cp*8);this.cam.lookAt(this.camTarget);
  this.portraitAim=null;
- if(this.camMode===2){
+ if(this.camMode===2&&(s.level.ramp||['basement','alley','roof'].includes(s.level.scene))){
+  this.trackCamera(this.cam,as);
+ }else if(this.camMode===2){
   const tall=this.aspect<.96,truck=s.level.truck;
   const front=bs[0],span=front.z+front.l*.5;
   const laneX=front.x*.76;
@@ -348,11 +398,11 @@ export class ParkingRender{
   this.cam.fov=tall?clamp(2*Math.atan(.38/this.aspect)*180/Math.PI,57,91):clamp(2*Math.atan((truck?1.15:.99)/this.aspect)*180/Math.PI,44,95);
   this.cam.updateProjectionMatrix();
  }else if(this.camMode===0&&this.aspect<.96&&!guide.looked){
-  const target=bs.at(-1),tx=target.x-guide.x,tz=target.z-target.l*.05-guide.z;
-  this.cam.lookAt(target.x,.86,target.z-target.l*.05);
+  const target=bs.at(-1),tx=target.x-observer.x,tz=target.z-target.l*.05-observer.z;
+  this.cam.lookAt(target.x,target.y+.86,target.z-target.l*.05);
   // Auto-framing is temporary. Keep the wide view back towards the parking
   // bay intact if the user simply rotates the phone and back.
-  if(anim===s)this.portraitAim={yaw:Math.atan2(tx,tz),pitch:Math.atan2(.86-this.cam.position.y,Math.hypot(tx,tz))};
+  if(anim===s)this.portraitAim={yaw:Math.atan2(tx,tz),pitch:Math.atan2(target.y+.86-this.cam.position.y,Math.hypot(tx,tz))};
  }
  if(this.shake>0){this.cam.position.y+=Math.cos(performance.now()*.09)*this.shake*.12;this.shake=Math.max(0,this.shake-dt*1.35);}
  const lit=dist<.10?2:dist<=s.level.tol?0:1;

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 557 151" aria-label="Back! Back! Stop!">
+ <defs>
+  <path id="B" fill-rule="evenodd" d="M0 0H39L48 10V39L41 46L48 53V84L38 94H0ZM17 16V38H30V16ZM17 54V78H30V54Z"/>
+  <path id="A" fill-rule="evenodd" d="M0 94L9 0H43L52 94H34L32 77H19L18 94ZM20 61H31L27 17H24Z"/>
+  <path id="C" d="M10 0H39L48 10V36H30V17H18V77H30V55H48V84L38 94H10L0 84V10Z"/>
+  <path id="K" d="M0 0H18V38H21L31 0H51L36 45L53 94H32L21 55H18V94H0Z"/>
+  <path id="S" d="M10 0H39L48 10V30H30V16H18V35L40 40L48 49V84L38 94H10L0 84V62H18V78H30V57L8 52L0 44V10Z"/>
+  <path id="T" d="M0 0H49V17H34V94H15V17H0Z"/>
+  <path id="O" fill-rule="evenodd" d="M11 0H39L50 11V83L39 94H11L0 83V11ZM18 17V77H32V17Z"/>
+  <path id="P" fill-rule="evenodd" d="M0 0H40L49 10V50L39 60H18V94H0ZM18 16V44H31V16Z"/>
+  <path id="bang" d="M0 0H21L18 68H3ZM1 75H20V94H1Z"/>
+  <g id="back"><use xlink:href="#B"/><use xlink:href="#A" x="52"/><use xlink:href="#C" x="108"/><use xlink:href="#K" x="161"/><use xlink:href="#bang" x="219"/></g>
+  <g id="part" transform="scale(.658 1)"><use xlink:href="#back"/><use xlink:href="#back" x="251"/></g>
+  <g id="last" transform="translate(331 0) scale(.697 1)"><use xlink:href="#S"/><use xlink:href="#T" x="52"/><use xlink:href="#O" x="106"/><use xlink:href="#P" x="161"/><use xlink:href="#bang" x="216"/></g>
+  <g id="all"><use xlink:href="#part"/><use xlink:href="#last"/></g>
+  <g id="checks"><path d="M0 0h7v7H0zm14 0h7v7h-7ZM7 7h7v7H7Zm14 0h7v7h-7Z"/></g>
+ </defs>
+ <g transform="translate(44 9) skewX(-12)" stroke-linejoin="round">
+  <use xlink:href="#all" fill="#11273e" stroke="#11273e" stroke-width="10" x="-4" y="6"/>
+  <use xlink:href="#all" stroke="#12263e" stroke-width="9"/>
+  <use xlink:href="#part" fill="#fffbea"/>
+  <use xlink:href="#last" stroke="#fffbea" stroke-width="5"/>
+  <use xlink:href="#last" fill="#ff5026"/>
+  <g transform="translate(-8 109)">
+   <path d="M0 0H503L495 21H-4Z" fill="#10283d"/>
+   <path d="M2 3H109L103 8H1ZM-1 12H99L94 17H-2Z" fill="#fe5329"/>
+   <g fill="#fff8de" transform="translate(123 3)"><use xlink:href="#checks"/><use xlink:href="#checks" x="28"/></g>
+   <text x="188" y="16.2" fill="#fff8de" font-family="Arial, sans-serif" font-size="16" font-weight="1000" letter-spacing="2.5" textLength="224" lengthAdjust="spacingAndGlyphs">REVERSE PARKING CLUB</text>
+   <path d="M427 3H499L496 8H421ZM417 12H494L492 17H411Z" fill="#ffcc45"/>
+  </g>
+ </g>
+</svg>

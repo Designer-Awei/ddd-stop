@@ -1,5 +1,4 @@
-// Local speaker-dependent command recognition. The app retains only bounded feature vectors;
-// no PCM, recording files, speech service or model download is required.
+// Local feature extraction for built-in command packs and optional personal templates.
 export const COMMANDS=[
  {id:'left',word:'往左',count:3},
  {id:'right',word:'往右',count:3},
@@ -25,13 +24,31 @@ function pitch(y){ // Normalized autocorrelation, decimated to 8 kHz for inexpen
  for(let d=19;d<idx;d++)if(corr[d]>=best*.88&&corr[d]>.6&&corr[d]>corr[d-1]&&corr[d]>=corr[d+1]){idx=d;break;}
  return [clamp(Math.log2(8000/idx/160),-1.25,1.5),1];
 }
-export function feature(pcm,sampleRate){
+// Use the same speech band across wideband microphones and 8 kHz training sources.
+const packBins=Array.from({length:26},(_,i)=>Math.floor((N+1)*hz(mel(90)+(mel(3650)-mel(90))*i/25)/RATE));
+function packedFeature(pwr){
+ const band=new Float32Array(24);
+ let peak=-Infinity;
+ for(let b=0;b<24;b++){
+  const l=packBins[b],m=packBins[b+1],r=packBins[b+2];
+  let sum=0;
+  for(let k=l;k<m;k++)sum+=pwr[k]*(k-l)/(m-l);
+  for(let k=m;k<=r;k++)sum+=pwr[k]*(r-k)/(r-m);
+  band[b]=Math.log(Math.max(1e-10,sum));peak=Math.max(band[b],peak);
+ }
+ let mean=0;
+ for(let i=0;i<24;i++){band[i]=Math.max(band[i],peak-14);mean+=band[i];}
+ for(let i=0;i<24;i++)band[i]=clamp((band[i]-mean/24)*.25,-3.5,3.5);
+ return band;
+}
+export function feature(pcm,sampleRate,packed=false){
  const y=new Float32Array(W),re=new Float64Array(N),im=new Float64Array(N),pwr=new Float32Array(N/2+1);
  const ratio=sampleRate/RATE,start=Math.max(0,pcm.length-W*ratio);
  let rms=0;for(let i=0;i<W;i++){let ix=start+i*ratio,k=Math.floor(ix),f=ix-k;y[i]=(pcm[k]||0)*(1-f)+(pcm[k+1]||0)*f;rms+=y[i]*y[i];}
  if(rms/W<1e-10)return null;
  for(let i=0;i<W;i++)re[i]=(y[i]-.95*(i?y[i-1]:y[i]))*win[i];
  fft(re,im);for(let i=0;i<pwr.length;i++)pwr[i]=re[i]**2+im[i]**2;
+ if(packed)return packedFeature(pwr);
  const log=new Float32Array(M);for(let b=0;b<M;b++){let l=bins[b],m=bins[b+1],r=bins[b+2],a=0;for(let k=l;k<m;k++)a+=pwr[k]*(k-l)/Math.max(1,m-l);for(let k=m;k<=r;k++)a+=pwr[k]*(r-k)/Math.max(1,r-m);log[b]=Math.log(Math.max(1e-10,a));}
  let v=[];for(let k=0;k<C;k++){let a=0;for(let j=0;j<M;j++)a+=log[j]*cos[k][j];v.push(clamp(a/scales[k],-5,5));}
  const [f0,voiced]=pitch(y);v.push(f0,voiced);return v;

@@ -1,8 +1,12 @@
 # 倒倒倒！停！
 
-[在线试玩](https://reverse-stop-mic-parking.dapperglass16.chatgpt.site) · 中文声控倒车小游戏
+[在线试玩](https://reverse-stop-mic-parking.dapperglass16.chatgpt.site) · 中英双语声控倒车小游戏
 
-六个停车关卡，四款乘用车和半挂车。按声音大小控制油门，也可使用触控和方向键。关卡、积分、个人口令特征都保存在当前浏览器。
+固定种子生成无限关卡，四款乘用车和半挂车。输入相同关号即可挑战同一场地。首次访问可用内置中文或英文语音包，也支持触控和方向键。积分、进度和可选的个人口令特征保存在当前浏览器。
+
+[地下车库](https://reverse-stop-mic-parking.dapperglass16.chatgpt.site/?stage=2) · [单向窄径](https://reverse-stop-mic-parking.dapperglass16.chatgpt.site/?stage=4) · [高层停车场](https://reverse-stop-mic-parking.dapperglass16.chatgpt.site/?stage=5) · [螺旋停车楼](https://reverse-stop-mic-parking.dapperglass16.chatgpt.site/?stage=6)
+
+Choose English on the welcome screen. Say left, right, back or forward. Speak louder to increase steering and speed. Stay quiet to brake. Use a stage number to play the same layout on another device.
 
 ## 运行
 
@@ -23,6 +27,9 @@ python -m http.server 8765 --bind 127.0.0.1 --directory dist
 ## 工程
 
 - `dist/main.mjs` 处理大厅、输入、关卡与结算，`dist/physics.mjs` 实现车辆和挂车运动。
+- `dist/courses.mjs` 以关号生成场地和可逆路径，`dist/road.mjs` 实现螺旋坡道的局部坐标、转向和跨层高度，`dist/buildings.mjs` 组装建筑。
 - `dist/vehicle.mjs` 通过三维曲面生成车身、内饰、车轮和灯组。
 - `dist/voice.mjs` 和 `dist/voice-worklet.mjs` 在浏览器本地处理麦克风特征。
 - [素材说明](dist/assets/SOURCES.txt)、[Three.js 许可](dist/vendor/THREE-LICENSE.txt)、[场景制作](docs/海岸背景制作.md)。
+
+[免录制口令与调试说明](docs/声控说明.md) · [测试结果](docs/QA-V9.txt)

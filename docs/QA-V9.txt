@@ -1,0 +1,539 @@
+QA-body.mjs exit=0
+{"triangleCount":234686,"doorSamples":35190,"exposedLiner":0,"maximumAsymmetryMM":0,"waistDepthMM":108,"shoulderOffsetMM":145,"shoulderSeamsMM":[177,191,177,191],"bumperJoints":2}
+QA-challenges.mjs exit=0
+[
+  {
+    l: 0,
+    c: 0,
+    status: 'parked',
+    hit: '',
+    dist: 0.268,
+    x: 0,
+    h: 0,
+    score: 663
+  },
+  {
+    l: 0,
+    c: 1,
+    status: 'parked',
+    hit: '',
+    dist: 0.256,
+    x: 0,
+    h: 0,
+    score: 679
+  },
+  {
+    l: 0,
+    c: 2,
+    status: 'parked',
+    hit: '',
+    dist: 0.276,
+    x: 0,
+    h: 0,
+    score: 654
+  },
+  {
+    l: 0,
+    c: 3,
+    status: 'parked',
+    hit: '',
+    dist: 0.244,
+    x: 0,
+    h: 0,
+    score: 693
+  },
+  {
+    l: 1,
+    c: 0,
+    status: 'parked',
+    hit: '',
+    dist: 0.275,
+    x: -0.05,
+    h: 0.01,
+    score: 594
+  },
+  {
+    l: 1,
+    c: 1,
+    status: 'parked',
+    hit: '',
+    dist: 0.257,
+    x: -0.05,
+    h: 0.01,
+    score: 620
+  },
+  {
+    l: 1,
+    c: 2,
+    status: 'parked',
+    hit: '',
+    dist: 0.274,
+    x: -0.06,
+    h: 0.01,
+    score: 595
+  },
+  {
+    l: 1,
+    c: 3,
+    status: 'parked',
+    hit: '',
+    dist: 0.242,
+    x: -0.06,
+    h: 0.01,
+    score: 640
+  },
+  {
+    l: 2,
+    c: 0,
+    status: 'parked',
+    hit: '',
+    dist: 0.274,
+    x: 0.01,
+    h: -0.05,
+    score: 662
+  },
+  {
+    l: 3,
+    c: 0,
+    status: 'parked',
+    hit: '',
+    dist: 0.151,
+    x: 0.06,
+    h: -0.01,
+    score: 784
+  },
+  {
+    l: 3,
+    c: 1,
+    status: 'parked',
+    hit: '',
+    dist: 0.136,
+    x: 0.06,
+    h: -0.01,
+    score: 807
+  },
+  {
+    l: 3,
+    c: 2,
+    status: 'parked',
+    hit: '',
+    dist: 0.158,
+    x: 0.06,
+    h: -0.01,
+    score: 774
+  },
+  {
+    l: 3,
+    c: 3,
+    status: 'parked',
+    hit: '',
+    dist: 0.126,
+    x: 0.04,
+    h: 0.01,
+    score: 820
+  },
+  {
+    l: 4,
+    c: 0,
+    status: 'parked',
+    hit: '',
+    dist: 0.151,
+    x: 0.06,
+    h: -0.01,
+    score: 756
+  },
+  {
+    l: 4,
+    c: 1,
+    status: 'parked',
+    hit: '',
+    dist: 0.132,
+    x: 0.06,
+    h: -0.01,
+    score: 787
+  },
+  {
+    l: 4,
+    c: 2,
+    status: 'parked',
+    hit: '',
+    dist: 0.16,
+    x: 0.06,
+    h: -0.01,
+    score: 742
+  },
+  {
+    l: 4,
+    c: 3,
+    status: 'parked',
+    hit: '',
+    dist: 0.13,
+    x: 0.06,
+    h: -0.01,
+    score: 790
+  },
+  {
+    l: 5,
+    c: 0,
+    status: 'parked',
+    hit: '',
+    dist: 0.153,
+    x: 0.06,
+    h: -0.01,
+    score: 781
+  },
+  {
+    l: 5,
+    c: 1,
+    status: 'parked',
+    hit: '',
+    dist: 0.136,
+    x: 0.07,
+    h: -0.01,
+    score: 803
+  },
+  {
+    l: 5,
+    c: 2,
+    status: 'parked',
+    hit: '',
+    dist: 0.155,
+    x: 0.05,
+    h: -0.01,
+    score: 779
+  },
+  {
+    l: 5,
+    c: 3,
+    status: 'parked',
+    hit: '',
+    dist: 0.129,
+    x: 0.08,
+    h: -0.01,
+    score: 812
+  },
+  {
+    l: 6,
+    c: 0,
+    status: 'parked',
+    hit: '',
+    dist: 0.154,
+    x: -0.06,
+    h: 0.01,
+    score: 778
+  },
+  {
+    l: 6,
+    c: 1,
+    status: 'parked',
+    hit: '',
+    dist: 0.132,
+    x: -0.06,
+    h: 0.01,
+    score: 809
+  },
+  {
+    l: 6,
+    c: 2,
+    status: 'parked',
+    hit: '',
+    dist: 0.16,
+    x: -0.06,
+    h: 0.01,
+    score: 771
+  },
+  {
+    l: 6,
+    c: 3,
+    status: 'parked',
+    hit: '',
+    dist: 0.126,
+    x: -0.06,
+    h: 0.01,
+    score: 818
+  }
+]
+All seven venue trajectories verified, including trailer articulation and a continuous ramp turn.
+QA-courses.mjs exit=0
+Stable, distinct and clear at spawn: 85 types 9 themes 3 venues 7
+Driving checks: { ok: 301, minScore: 453, failed: 0 } []
+QA-guide.mjs exit=0
+Guide QA: 1.60m eye, walking 1.8m/s, jump apex 0.623 m; solid walls, narrow gap, body collision (car/trailer), walking into parked car blocked.
+QA-realtime.mjs exit=0
+matches [
+  {
+    want: 'left',
+    got: 'left',
+    latency: 240,
+    length: 460,
+    progress: 0.55
+  },
+  {
+    want: 'left',
+    got: 'left',
+    latency: 320,
+    length: 600,
+    progress: 0.57
+  },
+  {
+    want: 'left',
+    got: 'left',
+    latency: 380,
+    length: 700,
+    progress: 0.58
+  },
+  {
+    want: 'left',
+    got: 'left',
+    latency: 440,
+    length: 840,
+    progress: 0.58
+  },
+  {
+    want: 'right',
+    got: 'right',
+    latency: 240,
+    length: 460,
+    progress: 0.55
+  },
+  {
+    want: 'right',
+    got: 'right',
+    latency: 320,
+    length: 600,
+    progress: 0.57
+  },
+  {
+    want: 'right',
+    got: 'right',
+    latency: 380,
+    length: 700,
+    progress: 0.58
+  },
+  {
+    want: 'right',
+    got: 'right',
+    latency: 440,
+    length: 840,
+    progress: 0.58
+  },
+  {
+    want: 'reverse',
+    got: 'reverse',
+    latency: 60,
+    length: 200,
+    progress: 0.38
+  },
+  {
+    want: 'reverse',
+    got: 'reverse',
+    latency: 60,
+    length: 260,
+    progress: 0.31
+  },
+  {
+    want: 'reverse',
+    got: 'reverse',
+    latency: 60,
+    length: 300,
+    progress: 0.31
+  },
+  {
+    want: 'reverse',
+    got: 'reverse',
+    latency: 80,
+    length: 360,
+    progress: 0.31
+  },
+  {
+    want: 'forward',
+    got: 'forward',
+    latency: 200,
+    length: 400,
+    progress: 0.54
+  },
+  {
+    want: 'forward',
+    got: 'forward',
+    latency: 240,
+    length: 520,
+    progress: 0.5
+  },
+  {
+    want: 'forward',
+    got: 'forward',
+    latency: 260,
+    length: 600,
+    progress: 0.5
+  },
+  {
+    want: 'forward',
+    got: 'forward',
+    latency: 300,
+    length: 720,
+    progress: 0.5
+  },
+  {
+    want: 'other',
+    got: 'other',
+    latency: 100,
+    length: 300,
+    progress: 0.4
+  },
+  {
+    want: 'other',
+    got: 'other',
+    latency: 140,
+    length: 400,
+    progress: 0.4
+  },
+  {
+    want: 'other',
+    got: 'other',
+    latency: 140,
+    length: 460,
+    progress: 0.37
+  },
+  {
+    want: 'other',
+    got: 'other',
+    latency: 180,
+    length: 560,
+    progress: 0.4
+  }
+]
+fail []
+sequence gap 20 ms; old-turn carryover = 0; correct gear R
+sequence gap 40 ms; old-turn carryover = 0; correct gear R
+sequence gap 60 ms; old-turn carryover = 0; correct gear R
+sequence gap 100 ms; old-turn carryover = 0; correct gear R
+sequence gap 180 ms; old-turn carryover = 0; correct gear R
+sequence gap 300 ms; old-turn carryover = 0; correct gear R
+Realtime regression passed: all streamed cases matched while spoken, alternating controls and physical wheel neutralization passed.
+continuous acoustic boundary [ 'right', 'reverse', 'left', 'forward', 'reverse' ]
+old vs new numeric fixture timings [
+  { word: '往左', duration: 540, oldAt: 665, newAt: 280 },
+  { word: '往左', duration: 600, oldAt: 725, newAt: 320 },
+  { word: '往左', duration: 700, oldAt: 825, newAt: 380 },
+  { word: '往右', duration: 540, oldAt: 665, newAt: 280 },
+  { word: '往右', duration: 600, oldAt: 725, newAt: 320 },
+  { word: '往右', duration: 700, oldAt: 825, newAt: 380 },
+  { word: '倒', duration: 200, oldAt: 325, newAt: 60 },
+  { word: '倒', duration: 260, oldAt: 385, newAt: 60 },
+  { word: '倒', duration: 360, oldAt: 485, newAt: 60 },
+  { word: '前进', duration: 460, oldAt: 585, newAt: 220 },
+  { word: '前进', duration: 520, oldAt: 645, newAt: 240 },
+  { word: '前进', duration: 620, oldAt: 600, newAt: 280 }
+]
+QA-showroom.mjs exit=0
+{
+  "ok": true,
+  "models": 5,
+  "viewports": 12,
+  "anglesPerViewport": 120,
+  "projectionChecks": 57600,
+  "architectureRayChecks": 6480,
+  "minimumMarginsPercent": {
+    "rail": 0.55,
+    "top": 7.32,
+    "bottom": 0.35
+  },
+  "renderCalls": 7222
+}
+QA-visual.mjs exit=0
+{"lampStates":20,"replayBrake":true,"frustumSamples":544,"instantShadow":true,"parkedTriangles":365604,"expandedBytes":35097984,"indexedBytes":10001336}
+QA-voice.mjs exit=0
+{
+  "featureFixtureCases": 60,
+  "correct": 60,
+  "unknownRejection": 3,
+  "segmentation": 1,
+  "partialFrames": 4,
+  "thresholds": {
+    "left": 0.2040600359782294,
+    "right": 0.2076016184334649,
+    "reverse": 0.20773945904988794,
+    "forward": 0.20510803667971073,
+    "other": 0.2046006650274947
+  },
+  "warning": "Numeric feature fixtures; real Mandarin samples must be tested on device."
+}
+QA.mjs exit=0
+{
+  "result": [
+    {
+      "level": 0,
+      "car": 0,
+      "score": 646,
+      "dist": 0.2816518009249478,
+      "t": 5.999999999999981
+    },
+    {
+      "level": 0,
+      "car": 1,
+      "score": 669,
+      "dist": 0.2632682942980087,
+      "t": 5.122222222222207
+    },
+    {
+      "level": 0,
+      "car": 2,
+      "score": 634,
+      "dist": 0.29106643843565116,
+      "t": 6.81111111111109
+    },
+    {
+      "level": 0,
+      "car": 3,
+      "score": 695,
+      "dist": 0.24315511562972425,
+      "t": 4.722222222222208
+    },
+    {
+      "level": 1,
+      "car": 0,
+      "score": 578,
+      "dist": 0.2867412679767929,
+      "t": 9.633333333333303
+    },
+    {
+      "level": 1,
+      "car": 1,
+      "score": 611,
+      "dist": 0.26392735443989146,
+      "t": 8.177777777777752
+    },
+    {
+      "level": 1,
+      "car": 2,
+      "score": 573,
+      "dist": 0.2907537962269586,
+      "t": 10.711111111111077
+    },
+    {
+      "level": 1,
+      "car": 3,
+      "score": 634,
+      "dist": 0.2486760868453497,
+      "t": 7.533333333333309
+    },
+    {
+      "level": 2,
+      "car": 0,
+      "score": 644,
+      "dist": 0.288221840205686,
+      "t": 10.055555555555523
+    }
+  ],
+  "collision": "撞墙了！",
+  "side": "碰到立柱了！",
+  "steer": [
+    -0.04193390128270372,
+    0.04193390128270372
+  ],
+  "trailer": [
+    -0.19709994584953378,
+    0.07013021836016056
+  ]
+}
+D/R tests: switch through zero, forward clearance, brake, lane limit and turn symmetry passed

@@ -20,3 +20,24 @@ coast.webp, night.webp and port.webp are original illustrated backgrounds create
 for this game using OpenAI image generation. Their art directions and prompts
 are recorded in the development package in docs/海岸背景制作.md.
 The club wordmark, vector UI icons and model details are drawn locally.
+
+V9 · Local speech controls / 本地口令
+Eight isolated demonstration words synthesized locally, trimmed, normalized
+and encoded as 16 kHz logarithmic PCM. Custom quantized command classifiers.
+No external TTS engine, upstream model or raw speech dataset is bundled.
+Speech synthesis sources used during development
+- sherpa-onnx, k2-fsa contributors, VITS AISHELL-3 and Piper LibriTTS-R
+  https://k2-fsa.github.io/sherpa/onnx/tts/pretrained_models/vits.html
+- Kokoro multi-language, hexgrad and sherpa-onnx contributors
+  https://k2-fsa.github.io/sherpa/onnx/tts/all/Chinese-English/kokoro-multi-lang-v1_1.html
+- AISHELL-3, Beijing Shell Shell Technology, Apache 2.0
+  https://www.openslr.org/93/
+- LibriTTS-R, Koizumi et al., CC BY 4.0
+  https://www.openslr.org/141/
+English isolated word training and evaluation
+- Speech Commands, Pete Warden and Google, CC BY 4.0. Audio was resampled,
+  cropped and converted into features for classifier training and tests.
+  https://www.tensorflow.org/datasets/catalog/speech_commands
+License texts
+https://creativecommons.org/licenses/by/4.0/
+https://www.apache.org/licenses/LICENSE-2.0

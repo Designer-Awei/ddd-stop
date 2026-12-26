@@ -1,0 +1,185 @@
+/* Spoken controls. Keep the car and the coast visible behind the first lap. */
+#voiceEntry{display:flex;pointer-events:auto;width:max-content;max-width:115%;letter-spacing:.04em}
+#voiceEntry strong{font-size:.82em;color:var(--ink);background:var(--sun);padding:.2em .52em;line-height:1.3;text-shadow:none;white-space:nowrap;border-radius:2px}
+#voiceEntry:hover strong{background:white}
+#voiceEntry:hover .ico{color:white}
+body[data-lesson] .header,body[data-lesson] #lobbyUI,body[data-lesson] .toast{visibility:hidden}
+body[data-lesson] #view{transform:translateX(18%)}
+body[data-lesson] .overlay{display:block;backdrop-filter:none;background:none;padding:0}
+#modal[data-type=lesson]{display:flex;align-items:safe center;box-shadow:none;border-radius:0;width:100%;height:100%;padding:0;
+ font-size:clamp(14px,min(1.31vw,2.08vh),25px);scrollbar-width:none;
+ background:linear-gradient(96deg,#061b35 0%,#0b2544f5 22%,#09203ad9 32%,#0c274864 46%,transparent 62%),linear-gradient(180deg,#02173354,transparent 29%);animation:none}
+.lesson-nav{position:absolute;right:var(--right);top:var(--top);display:flex;gap:1.75em;align-items:center;text-shadow:0 1px 4px #001433}
+.lesson-nav button{text-shadow:inherit;min-height:2.35em}
+.lesson-content{width:min(29em,43vw);margin-left:max(6.2vw,env(safe-area-inset-left));padding:2.1em 0;line-height:1.45}
+.lesson-logo{width:min(21.8em,32vw);transform:rotate(-3deg);margin:0 0 2.3em -.55em}
+.lesson-logo img{display:block;width:100%}
+.lesson-kicker{display:flex;align-items:center;gap:.8em;font:italic 900 .87em var(--num);letter-spacing:.2em;color:var(--sun)}
+.lesson-kicker .ico{width:2.25em;height:2.25em}
+#lessonTitle{font-size:3em;letter-spacing:-.05em;transform:skew(-6deg);line-height:1.22;margin:.12em 0 .3em}
+#lessonInfo{color:#dae9fa;min-height:1.45em}
+#lessonWords{display:flex;gap:.8em;width:100%;margin:1.35em 0 .85em}
+#lessonWords button{flex:1;flex-direction:column;align-items:flex-start;gap:.23em;padding:.3em 0 .55em;border-bottom:2px solid #bfdcf575;color:var(--paper);text-shadow:0 2px 5px #07172b}
+#lessonWords span{font-size:1.35em;font-weight:850;line-height:1.2}
+#lessonWords small{color:#bed8f3;font-size:.84em}
+#lessonWords:not(.listening) span::after{content:"";display:inline-block;margin-left:.45em;border-left:.3em solid var(--sun);border-top:.2em solid transparent;border-bottom:.2em solid transparent;vertical-align:middle}
+#lessonWords button.hit,#lessonWords button:enabled:hover{color:var(--sun);border-color:currentColor}
+#lessonWords button.hit small{color:var(--aqua)}
+#lessonStatus{font-size:.89em;line-height:1.6;color:var(--aqua);min-height:1.6em}
+#lessonMeterTrack{height:4px;background:#e1efff21;margin:0 0 .55em}
+#lessonMeter{display:block;width:100%;height:100%;background:var(--aqua);transform:scaleX(0);transform-origin:left}
+.lesson-tip{color:#f3f8ff;line-height:1.75;font-size:.92em;margin:1em 0 1.35em}
+.lesson-actions{display:flex;align-items:center;gap:1.4em}
+#lessonGo{background:linear-gradient(100deg,#ff7029,#ff4525);border-radius:0;gap:.65em;clip-path:polygon(6% 0,100% 0,94% 100%,0% 100%);padding:.65em 1em;width:54%;font-weight:900;font-size:1.26em;min-height:3.15em}
+#lessonGo .ico{margin:0;font-size:1.16em}
+#lessonTune{font-size:.94em;margin-top:1em;min-height:2.7em;color:#d9eaff}
+#lessonTune:hover,#lessonTouch:hover,.lesson-nav button:hover{color:var(--sun)}
+#settingsPanel{width:min(100%,clamp(425px,34.5vw,660px));gap:1em;padding-block:max(1.45em,env(safe-area-inset-top)) max(1.45em,env(safe-area-inset-bottom))}
+#tuning{display:flex;flex-direction:column;gap:.72em}
+#tuning .micsettings{min-height:2em}
+#tuning .micsettings label{width:5.3em}
+#tuning .micsettings b{width:3.85em;white-space:nowrap}
+#tuning .micsettings input{min-width:45px;width:0}
+#tuning .drawer-mic{font-size:1em;gap:.8em;padding:.65em 1.1em}
+#tuning #wave{height:2.4em}
+#tuning .miccopy{display:flex;flex:1;align-items:baseline;justify-content:space-between;gap:.65em}
+#tuning .miccopy small{font-size:.82em}
+.language-choice,.tune-title,.modal[data-type=mix] header{display:flex;align-items:center;justify-content:space-between;gap:.7em}
+.language-choice select{min-width:9.8em;padding:.36em .55em;font:inherit;color:var(--paper);border:1px solid #8cabc460;background:#1c3d56;border-radius:4px;cursor:pointer}
+.tune-title{font-size:.88em;color:#b7cde6}
+.tune-title button{color:var(--aqua);white-space:nowrap;min-height:2.4em}
+.tune-readout{padding:.85em 0;border-block:1px solid var(--line);display:grid;grid-template-columns:1fr 1.22fr 1fr;gap:.4em}
+.tune-readout>div{display:flex;flex-direction:column;gap:.42em;text-align:center}
+.tune-readout span{font-size:.88em;color:#c2d9ed}
+.tune-readout b{font:italic 900 1.46em/1.1 var(--num);color:var(--aqua);white-space:nowrap}
+#tuning p{margin:0}
+#tuning .caption2{line-height:1.52}
+#tuning #speechstatus{font-size:.9em;color:var(--aqua)}
+#tuning #settingsFeedback:empty{display:none}
+#tuning button:disabled{opacity:.52}
+#settingsDone{z-index:4}
+.modal[data-type=mix]{width:min(100%,37em);padding:1.65em 2.1em}
+.modal[data-type=mix] header{margin-bottom:.85em}
+.modal[data-type=mix] #enableSpeech,.modal[data-type=mix] #tuning p:last-child{display:none}
+#mixClose{color:var(--aqua)}
+.turn-timer{position:absolute;bottom:calc(100% + .65em);left:50%;transform:translateX(-50%);display:grid;gap:.35em;background:#071b35d9;min-width:9.6em;text-align:center;padding:.55em .8em;color:var(--sun);border-radius:.42em;pointer-events:none}
+.turn-timer i{display:block;height:3px;background:var(--sun);transform-origin:left}
+#turnTimer:not([hidden])~.centersteer{background:var(--sun);color:var(--ink)}
+@media(max-height:810px){
+ #settingsPanel,#modal[data-type=mix]{font-size:14px;padding-block:1.1em;gap:.72em}
+ #settingsPanel h2,#modal[data-type=mix] h2{font-size:1.7em}
+ #tuning{gap:.52em}
+ #tuning .micsettings{min-height:1.85em}
+ #tuning #wave{height:1.6em}
+ #tuning .voicecommands button{min-height:2.7em}
+ #tuning .tune-readout{padding:.55em 0}
+}
+@media(max-height:630px) and (orientation:landscape){
+ #modal[data-type=lesson]{font-size:clamp(11px,2.65vh,16px)}
+ .lesson-content{width:min(32em,49vw);margin-left:var(--left);padding:1.65em 0}
+ .lesson-logo{display:none}
+ #lessonTitle{font-size:2.35em}
+ #lessonWords{margin:.55em 0}
+ .lesson-tip{margin:.52em 0 .74em;line-height:1.5}
+ #lessonGo{min-height:2.85em}
+ #lessonTune{margin-top:.3em}
+ #settingsPanel,#modal[data-type=mix]{width:100%;max-width:65em;padding:1em var(--left);font-size:clamp(12px,1.64vw,15px);border-radius:0}
+ #tuning{display:grid;grid-template-columns:1fr 1fr;column-gap:2em;grid-auto-flow:dense}
+ #tuning>:is(.language-choice,#mic,.vol,#simulateRow,.tune-readout,.voicecommands,#speechstatus,#settingsFeedback){grid-column:1}
+ #tuning>:is(.tune-title,.micsettings:not(#simulateRow),.caption2){grid-column:2}
+ #tuning :is(.vol,.tune-readout){grid-row:span 2}
+ #tuning .caption2:last-child{display:none}
+ #settingsPanel header .kicker,#modal[data-type=mix] .kicker{display:none}
+ #settingsPanel header h2,#modal[data-type=mix] header h2{font-size:1.43em}
+ #settingsDone,#mixGo{position:absolute;top:.86em;bottom:auto;right:calc(var(--right) + 8.5em);font-size:1em;min-height:2.4em;width:auto;min-width:9em;margin:0}
+}
+@media(orientation:portrait){
+ #voiceEntry{margin-inline:auto}
+ body[data-lesson] #view,body[data-lesson] .panorama{transform:translateY(-11%)}
+ #modal[data-type=lesson]{background:linear-gradient(180deg,#08244366,transparent 22%,transparent 33%,#071a31bb 44%,#07182df7 54%,#07182d 91%);font-size:clamp(13px,min(3.67vw,1.82vh),22px);align-items:safe flex-end}
+ .lesson-nav{top:max(1em,env(safe-area-inset-top));gap:1.2em}
+ .lesson-content{width:100%;margin:0;padding:0 6.5vw max(2.5vh,env(safe-area-inset-bottom))}
+ .lesson-logo{position:absolute;top:max(8.6vh,calc(env(safe-area-inset-top) + 3.5em));width:min(60vw,30vh);left:50%;transform:translateX(-50%) rotate(-3deg);margin:0}
+ #lessonTitle{font-size:2.4em;margin:.15em 0 .2em}
+ #lessonWords{margin:.8em 0}
+ .lesson-tip{margin:.75em 0 1em}
+ #lessonGo{min-height:3em}
+ #lessonTune{margin-top:.55em}
+}
+@media(max-width:450px){
+ #settingsPanel,#modal[data-type=mix]{padding-inline:5.5vw}
+ #tuning .micsettings{gap:.48em}
+ #tuning .miccopy small{font-size:.76em}
+ .tune-readout b{font-size:1.28em}
+}
+@media(max-width:370px),(max-height:375px){
+ #voiceEntry #slogan{display:none}
+ #tuning .miccopy small{display:none}
+}
+@media(max-height:690px) and (orientation:portrait){
+ .lesson-kicker{display:none}
+ .lesson-content{padding-bottom:1.2vh}
+ .lesson-logo{top:9vh;width:25vh}
+ #lessonTitle{font-size:2.02em}
+ .lesson-tip{margin:.4em 0 .7em}
+ #lessonWords{margin:.46em 0}
+}
+/* Address a stage directly without building a long scroll list. */
+#stageSearch{display:flex;align-items:center;gap:.75em;border-bottom:1px solid var(--line);padding-bottom:.7em}
+#stageSearch .ico{width:1.27em;height:1.27em}
+#stageSearch .icon-btn{background:#b4d8ff12;width:2.47em;height:2.47em}
+#stageSearch button:disabled{opacity:.32}
+#prevStages svg{transform:rotate(180deg)}
+#stageSearch label{color:var(--quiet);margin-left:auto}
+#stageJump{min-width:2em;width:6em;flex:1;max-width:12em;cursor:text;font:800 1.12em var(--num);padding:.36em .4em;text-align:center;background:#07192e;border-radius:.2em;user-select:text}
+#jumpTo{font-weight:800;color:var(--aqua);min-height:2.6em;margin-right:auto}
+#missionNum[data-digits="3"]{font-size:.80em}
+#missionNum[data-digits="4"]{font-size:.70em}
+#missionNum[data-digits="5"]{font-size:.55em}
+.map-num[data-digits="4"]{font-size:1.39em;width:3.66em}
+.map-num[data-digits="5"]{font-size:1.08em;width:4.65em;height:2.96em;letter-spacing:-.03em}
+#gameLang{font:900 1em var(--num);line-height:1;letter-spacing:.03em;color:var(--sun);min-width:2.2em}
+@media(orientation:landscape) and (max-height:630px){
+ #trackPanel{gap:.68em;padding-block:1em}
+ #trackPanel header h2{margin:0;font-size:1.55em}
+ #trackPanel .kicker{display:none}
+ #stageSearch{position:absolute;right:calc(var(--right) + 5em);top:1.02em;width:min(54%,31em);border:0;padding:0;gap:.55em}
+ #trackPanel .map-num[data-digits="5"]{font-size:1em;height:2.65em}
+}
+@media(max-width:380px){
+ #stageSearch{gap:.55em}
+ #trackPanel{padding-inline:6vw}
+ #trackPanel .map-btn{gap:.77em}
+}
+#lessonWords span{white-space:nowrap}
+#rampCue{display:flex;flex-direction:column;align-items:center;gap:.18em;font-size:1.06em;white-space:nowrap;text-shadow:0 1px 4px #00192c,0 1px 9px #061b30}
+#rampCue strong{font-size:1.2em;font-weight:850;color:var(--sun);letter-spacing:.025em}
+#deckMeter{font:800 .97em var(--num);color:#fffbea;letter-spacing:.06em}
+@media(orientation:portrait){#rampCue{font-size:.95em}}
+#lessonWords button{justify-content:flex-start}
+#lessonWords:has(button[data-sample=forward] span[lang=en]){gap:.66em}
+#lessonWords span[lang=en]{font-size:1.1em;letter-spacing:-.03em}
+html[lang=en] .lobby-ui[data-truck=true] .car-slots:after{content:"Stage vehicle";letter-spacing:.04em}
+html[lang=en] .motto{font-size:clamp(12px,1.1vw,25px);letter-spacing:0;line-height:1.2}
+html[lang=en] #tuning .micsettings label{width:6.65em}
+html[lang=en] #tuning .miccopy small{letter-spacing:-.015em}
+html[lang=en] .mission-change{white-space:nowrap}
+html[lang=en] .mission-text{letter-spacing:-.025em}
+html[lang=en] .mission-text small{letter-spacing:.03em}
+html[lang=en] .lesson-tip{letter-spacing:-.018em}
+html[lang=en] #lessonStatus{letter-spacing:-.015em}
+@media(orientation:portrait){
+ html[lang=en] #voiceEntry{max-width:108%;font-size:clamp(10px,2.82vw,15px)}
+ html[lang=en] .mission-name{font-size:.92em}
+ html[lang=en] #missionName{font-size:clamp(15px,5.34vw,28px)}
+}
+@media(max-height:630px) and (orientation:landscape){
+ html[lang=en] #voiceEntry{font-size:clamp(10px,1.29vw,15px)}
+ html[lang=en] .mission-text b{font-size:2.18vw}
+ html[lang=en] .mission-change{font-size:.83em}
+ html[lang=en] #tuning .micsettings label{width:6.44em}
+}
+@media(max-height:380px),(max-width:375px){
+ #lessonWords span[lang=en]{font-size:1.04em}
+ html[lang=en] #lessonStatus{font-size:.82em}
+}

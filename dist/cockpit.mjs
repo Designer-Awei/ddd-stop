@@ -1,3 +1,5 @@
+import {surface,carPose} from './road.mjs';
+import {tr} from './i18n.mjs';
 import * as T from './vendor/three.module.min.js';
 import {boxes,predictRearPath,clamp} from './physics.mjs';
 const V=(x,y,z)=>new T.Vector3(x,y,z);
@@ -21,8 +23,8 @@ function grain(){let c=document.createElement('canvas');c.width=c.height=128;let
 function screenCanvas(w,h,draw){let c=document.createElement('canvas');c.width=w;c.height=h;let g=c.getContext('2d');draw(g,w,h);let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return {c,g,t};}
 function makeDisplay(){let o=screenCanvas(512,256,()=>{});return o;}
 function labels(){return screenCanvas(960,384,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='rgba(4,10,18,.72)';g.fillRect(0,0,w,31);g.fillRect(0,h-28,w,28);
- g.fillStyle='#9cffb6';g.beginPath();g.arc(20,15,4,0,Math.PI*2);g.fill();g.fillStyle='#eff7f9';g.font='700 23px system-ui';g.textBaseline='middle';g.fillText('REAR VIEW  ·  后方影像',32,15);g.textAlign='right';g.font='700 18px system-ui';g.fillText('WIDE  /  LIVE',w-18,15);
- g.textAlign='center';g.fillStyle='#fff';g.font='600 21px system-ui';g.fillText('请观察四周，注意安全',w/2,h-14);
+ g.fillStyle='#9cffb6';g.beginPath();g.arc(20,15,4,0,Math.PI*2);g.fill();g.fillStyle='#eff7f9';g.font='700 23px system-ui';g.textBaseline='middle';g.fillText(tr('REAR VIEW  ·  后方影像'),32,15);g.textAlign='right';g.font='700 18px system-ui';g.fillText('WIDE  /  LIVE',w-18,15);
+ g.textAlign='center';g.fillStyle='#fff';g.font='600 21px system-ui';g.fillText(tr('请观察四周，注意安全'),w/2,h-14);
  g.fillStyle='#ffffffc0';g.font='700 14px system-ui';g.textAlign='left';g.fillText('R',14,h-14);});}
 export class Cockpit {
  constructor(scene){
@@ -163,16 +165,26 @@ export class Cockpit {
  g.strokeStyle='#99efbd';g.lineWidth=6;g.beginPath();g.arc(w*.50,h*.61,101,Math.PI*1.06,Math.PI*(1.06+Math.min(1,speed/18)*.88));g.stroke();
  g.fillStyle='#e9f6ff';g.font='700 104px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(speed,w*.5,h*.56);g.font='600 25px system-ui';g.fillStyle='#a6bccb';g.fillText('km/h',w*.5,h*.85);
  g.fillStyle=gear==='R'?'#8ef5ae':'#7ec9ff';g.font='800 62px system-ui';g.fillText(gear,64,62);g.font='600 20px system-ui';g.fillStyle='#a6bccb';g.fillText('P  N',442,62);t.needsUpdate=true;}
- line(obj,a,b){let dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);obj.visible=len>.01&&Math.min(a.z,b.z)>.065;obj.position.set((a.x+b.x)/2,.042,(a.z+b.z)/2);obj.rotation.y=Math.atan2(dx,dz);obj.scale.z=len;}
+ line(obj,a,b){
+  const A=surface(this.road,a.x,a.z),B=surface(this.road,b.x,b.z);
+  const dx=B.x-A.x,dz=B.z-A.z,dy=B.y-A.y,len=Math.hypot(dx,dz,dy);
+  obj.visible=len>.01&&Math.min(a.z,b.z)>.065&&Math.max(Math.abs(a.x),Math.abs(b.x))<this.road.side;
+  obj.position.set((A.x+B.x)/2,.042+(A.y+B.y)/2,(A.z+B.z)/2);
+  obj.rotation.set(-Math.atan2(dy,Math.hypot(dx,dz)),Math.atan2(dx,dz),0,'YXZ');obj.scale.z=len;
+ }
  pose(s,as,aspect){
  if(aspect!==this.driver.aspect)this.layout(aspect);
  this.updateGauge({...s,...as});this.wheel.rotation.z=-(as.steer||0)*5.2;
- const sn=Math.sin(as.h),cs=Math.cos(as.h),c=boxes(as)[0],truck=s.level.truck;
+ this.road=s.level;
+ const bodies=boxes(as).map(b=>({...b,...carPose(s.level,b)}));
+ const c=bodies[0],sn=Math.sin(c.h),cs=Math.cos(c.h),truck=s.level.truck;
  let off=truck?.85:.25,side=-.19;
- this.driver.position.set(c.x+sn*off+cs*side,truck?2.26:1.28,c.z+cs*off-sn*side);
- this.driver.lookAt(this.driver.position.x+sn*10,this.driver.position.y-.23,this.driver.position.z+cs*10);
- let b=boxes(as).at(-1),rs=Math.sin(b.h),rc=Math.cos(b.h),x=b.x-rs*(b.l/2+(truck?.012:.025)),z=b.z-rc*(b.l/2+(truck?.012:.025)),y=truck?1.65:.97;
- this.rear.position.set(x,y,Math.max(.02,z));this.rear.lookAt(x-rs*4.0,.05,z-rc*4.0);
+ this.driver.position.set(c.x+sn*off+cs*side,c.y+(truck?2.26:1.28)-c.pitch*off,c.z+cs*off-sn*side);
+ this.driver.lookAt(this.driver.position.x+sn*10,this.driver.position.y-.23-c.pitch*10,this.driver.position.z+cs*10);
+ let b=bodies.at(-1),rs=Math.sin(b.h),rc=Math.cos(b.h),x=b.x-rs*(b.l/2+(truck?.012:.025)),z=b.z-rc*(b.l/2+(truck?.012:.025)),y=truck?1.65:.97;
+ const deck=b.y+(b.l/2)*b.pitch;
+ this.rear.position.set(x,deck+y,s.level.ramp?z:Math.max(.02,z));
+ this.rear.lookAt(x-rs*4.0,deck+.05+4*b.pitch,z-rc*4.0);
  let points=predictRearPath(as,as.steer||0);for(let i=0;i<30;i++){let a=points[i],b=points[i+1];this.line(this.guideBars[i*2],a.left,b.left);this.line(this.guideBars[i*2+1],a.right,b.right);}
  for(let [i,k] of [4,10,21].entries()){let p=points[k];this.line(this.crossbars[i],p.left,p.right);}
  }

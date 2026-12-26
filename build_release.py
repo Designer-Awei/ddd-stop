@@ -9,7 +9,7 @@ import re
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / 'dist'
-NAME = '倒倒倒停-V8'
+NAME = '倒倒倒停-V9'
 LIMIT = 10_000_000
 
 def source(path):
@@ -44,7 +44,7 @@ def build():
     html=source('index.html')
     css='\n'.join(source(n) for n in re.findall(r'<link rel="stylesheet" href="([^"]+)">',html))
     html=re.sub(r'<link rel="(?:preload|stylesheet)"[^>]+>', '', html)
-    for icon in ('wordmark.svg','icon.svg'):
+    for icon in ('wordmark.svg','wordmark-en.svg','icon.svg'):
         html=html.replace('assets/'+icon,'data:image/svg+xml;base64,'+encoded(DIST/'assets'/icon))
     if '<script type="module" src="main.mjs"></script>' not in html:
         raise ValueError('Missing entry module')
@@ -65,8 +65,11 @@ def build():
   if(name!=='parking/voice-worklet.mjs')imports[name]=blob(src);
  }
  // Worklets have their own module loader, independent of the document map.
- const processor=modules['parking/voice.mjs']+'\n'+modules['parking/voice-worklet.mjs'].replace(/^import[^;]+;/,'');
- assets.worklet='data:text/javascript;charset=utf-8,'+encodeURIComponent(processor);
+ const processor=['voice','voice-weights','command-pack','voice-worklet']
+  .map(name=>modules['parking/'+name+'.mjs'].replace(/^import[^;]+;/gm,'')).join('\n');
+ // A file opened directly has an opaque origin. Chromium rejects blob:null
+ // in the worklet loader, even though the page can import the same blob.
+ assets.worklet=location.protocol==='file:'?'data:text/javascript;charset=utf-8,'+encodeURIComponent(processor):blob(processor);
  const map=document.createElement('script');
  map.type='importmap';map.textContent=JSON.stringify({imports});document.head.append(map);
 })();
@@ -87,8 +90,13 @@ import('parking/main.mjs').catch(err=>{
         raise ValueError('Game must be smaller than 10,000,000 bytes')
     target=ROOT/(NAME+'.html')
     target.write_bytes(data)
-    note="""《倒倒倒！停！》 V8
+    note="""《倒倒倒！停！》 V9
 请先解压，再双击同目录的 HTML，用新版 Chrome 或 Edge 打开。游戏资源均已内置。
+首次进入可试听口令或直接用触控。默认中文，点 English 可切换界面和内置口令。
+中文口令为「往左、往右、倒、前进」，英文为 left、right、back、forward。无需先录制声音。
+「调声控手感」可调整灵敏度、转向、速度和转向延续时间。音量越大，转得越久。点回正可中断。
+在大厅选关可直接输入关号。第 2 关为地库，第 4 关为窄径，第 5 关为高层，第 6 关为螺旋坡道。
+坡道先按提示方向转入弯，再保持倒车下坡，到平层对准目标。方向松开后仍可循弯，松开油门刹车。
 查看绯红跑车时，在第 1 关大厅点红色色块，选「赏车」。左右拖动旋转，上下改变高度，滚轮、双指或滑杆缩放。
 点顶部五个角度切换视角，点太阳或月亮切换光线。也可以按数字键 1 到 5 和字母 L。退出赏车会恢复关卡环境。
 回到大厅，选「触控」和「免费试驾」就能上路。试驾可以评分，不扣积分，也不写入正式纪录。
@@ -97,6 +105,11 @@ import('parking/main.mjs').catch(err=>{
 车尾在目标范围内停稳 1.3 秒即结算。车外视角可用 WASD 移动指挥员，空格跳跃。
 选「跟车」可以看到倒车轨迹，选「座舱」可以看后方影像。积分和训练数据仅保存在当前浏览器中。
 如果浏览器禁止本地文件访问麦克风，请尝试触控或从本机 HTTP 服务打开文件。
+
+Open the HTML in a modern browser and select English. No recording or account is required.
+Test the four voice commands, or use the arrow keys. Release the throttle to brake.
+Enter any stage number. On a spiral ramp, steer as marked, then keep reversing until the landing.
+Stop close to the wall in reverse for 1.3 seconds.
 """
     files={target.name:data,'试玩说明.txt':note.replace('\n','\r\n').encode('utf-8-sig')}
     archive=ROOT/(NAME+'.zip')
@@ -111,7 +124,7 @@ import('parking/main.mjs').catch(err=>{
         raise ValueError('Download exceeds the size limit')
     info={'dist':size,'files':len(runtime),'standalone':len(data),'archive':archive.stat().st_size,'unpacked':extracted,'limitExclusive':LIMIT,
           'sha256':{p.name:sha256(p.read_bytes()).hexdigest() for p in (target,archive)}}
-    (ROOT/'docs'/'release-v8.json').write_text(json.dumps(info,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    (ROOT/'docs'/'release-v9.json').write_text(json.dumps(info,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(json.dumps(info,ensure_ascii=False,indent=2))
 
 if __name__=='__main__':
