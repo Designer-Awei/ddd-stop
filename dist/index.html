@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111619"><title>倒倒倒！停！｜声控倒车</title><meta name="description" content="一句口令持续驾驶，喊停减速。挑战毫米级停车！"><link rel="icon" href="assets/icon.svg" type="image/svg+xml"><link rel="preload" href="./assets/coast.webp" as="image"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="race.css"><link rel="stylesheet" href="drive.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111619"><title>倒倒倒！停！｜声控倒车</title><meta name="description" content="声控倒车，动作时长可调，喊停减速。挑战毫米级停车！"><link rel="icon" href="assets/icon.svg" type="image/svg+xml"><link rel="preload" href="./assets/coast.webp" as="image"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="race.css"><link rel="stylesheet" href="drive.css"></head>
 <body data-screen="lobby" data-mode="mic" data-theme="0">
 <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
@@ -37,7 +37,7 @@
   <div id="view" aria-label="实时三维场景"></div><div class="vignette"></div>
   <div class="HUD match-only">
     <div class="distance"><span id="distanceLabel">车尾距墙</span><strong id="distance">6.83</strong><b id="unit">m</b>
-      <div class="drive-state" id="driveState" hidden><b id="driveLabel"></b><i id="driveStrength"></i></div>
+      <div class="drive-state" id="driveState" hidden><b id="driveLabel"></b><i id="driveTime" aria-hidden="true"></i></div>
     </div>
     <div class="hudright"><div id="speed">0.0 <span>km/h</span></div><div id="direction" class="direc">方向 / 正</div><div id="liveGrade" class="gradehud">目标 S</div><div id="alignmeter" class="direc alignmeter" hidden>车尾偏移 0 cm</div></div>
   </div>
@@ -143,15 +143,16 @@
   <header><div><div class="kicker">VOICE CONTROL</div><h2>声控设置</h2></div><button id="settingsClose" class="icon-btn" aria-label="关闭声控设置"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div id="tuningHome"><section id="tuning" aria-label="调试声控手感">
   <div class="language-choice"><label for="pack">口令语音包</label><select id="pack"><option value="zh">普通话</option><option value="en">English</option><option value="personal" hidden>个人普通话</option></select></div>
-  <button class="drawer-mic" id="mic"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg><span class="miccopy"><b id="mictext">开启麦克风</b><small id="micdesc">说一次，持续行驶</small></span></button>
+  <button class="drawer-mic" id="mic"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg><span class="miccopy"><b id="mictext">开启麦克风</b><small id="micdesc">单次时长可调</small></span></button>
   <div class="vol"><div class="voltop"><span id="volstatus">等待开启</span><span id="volval">0%</span></div><canvas id="wave" width="540" height="100"></canvas><div class="voltrack"><i id="volfill"></i></div></div>
   <div class="micsettings" id="simulateRow"><label for="simulate">模拟音量</label><input id="simulate" type="range" min="0" max="100" value="50"><b id="simValue">50%</b></div>
   <div class="tune-readout"><div><span>转向角度</span><b id="demoTurn">0°</b></div><div><span>直退速度</span><b id="demoSpeed">0 km/h</b></div><div><span>制动距离</span><b id="demoBrake">0 cm</b></div></div>
-  <div class="tune-title"><span>声音越大，转得越多、走得越快</span><button id="tuneReset">恢复默认</button></div>
+  <div class="tune-title"><span>声控手感</span><button id="tuneReset">恢复默认</button></div>
+  <div class="micsettings time-setting"><label for="duration">指令时长</label><input id="duration" type="range" min="0.4" max="3" step="0.1" value="1"><b id="durationValue">1.0 秒</b></div>
   <div class="micsettings"><label for="sensitivity">音量增益</label><input id="sensitivity" type="range" min="35" max="240" step="5" value="100"><b id="sensvalue">100%</b></div>
   <div class="micsettings"><label for="turnPower">转向幅度</label><input id="turnPower" type="range" min="20" max="100" step="5" value="100"><b id="turnValue">100%</b></div>
   <div class="micsettings"><label for="drivePower">倒车速度</label><input id="drivePower" type="range" min="20" max="100" step="1" value="84"><b id="driveValue">84%</b></div>
-  <p class="caption2">音量决定力度。换口令才换动作，刹车后仍会滑行一小段。 <strong id="stopCue"></strong></p>
+  <p class="caption2">音量只改变力度。重复口令续时，时间到回正减速。 <strong id="stopCue"></strong></p>
   <div class="voicecommands"><button id="calibrate" class="cta secondary">环境校准</button><button id="enableSpeech" class="cta secondary">个人中文训练</button></div>
   <p id="speechstatus">内置普通话</p><p id="settingsFeedback" class="settings-feedback" aria-live="polite"></p>
   <p class="caption2">内置口令无需录制，识别不准时可选个人训练。声音在本机处理。</p>
@@ -173,7 +174,7 @@
     <button id="centerSteer" class="centersteer" aria-label="刹车并回正">刹车</button>
   </div>
   <div id="touchControls" class="touch-controls" hidden>
-    <div class="touchrow"><button class="drive steer" data-dir="-1"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg><small>往左</small></button><button id="gas" class="gas">倒！<small>按住移动</small></button><button class="drive steer" data-dir="1"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg><small>往右</small></button></div>
+    <div class="touchrow"><button class="drive steer" data-dir="-1"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg><small>左</small></button><button id="gas" class="gas">倒！<small>按住移动</small></button><button class="drive steer" data-dir="1"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg><small>右</small></button></div>
     <div class="powerrow"><label for="power" aria-label="触控力度">力度</label><input id="power" type="range" min="8" max="100" value="32"><b id="powertext">32%</b><button id="stopShout">刹车</button></div>
   </div>
   <div class="caption"><span id="hint">说「停」或「挺」刹车。</span><span class="record" id="record">REC · 00:00</span></div>

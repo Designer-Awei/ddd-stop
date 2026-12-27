@@ -6,13 +6,26 @@ let seed=33;const rand=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/42949
 const fixture=(key,n=32,noise=.07)=>Array.from({length:n},(_,i)=>{let t=i/(n-1),shared=(key===0||key===1)&&t<.49;
  const a=Array.from({length:12},(_,k)=>Math.sin((k+1)*(t*.70+(shared?.3:key*.61)))*.65+(shared?.1:key*.19)+(rand()-.5)*noise);
  return [...a,key===0?(-.4+t*.8):key===1?(.5-t*.9):Math.sin(2*t+key)*.35,1];});
-let samples=Object.fromEntries(COMMANDS.map((c,i)=>[c.id,Array.from({length:c.count},(_,j)=>fixture(i,30+j*4))]));let model=train(samples);assert(validModel(model));
+let samples=Object.fromEntries(COMMANDS.map((c,i)=>[c.id,Array.from({length:c.count},(_,j)=>fixture(i,30+j*4))]));let model=train(samples,false);assert(validModel(model));
+// Worklet silence in the pre-roll is a typed array. Persist it as JSON features.
+const captured=structuredClone(samples);
+for(const turns of Object.values(captured))for(const seq of turns)seq.unshift(new Float32Array(14));
+const imported=train(captured);
+assert(validModel(imported));
+const json=JSON.stringify(imported);
+assert.equal(JSON.stringify(loadModel(JSON.parse(json))),json);
 const legacy=structuredClone(model);
-legacy.version=2;
+legacy.version=2;delete legacy.shortTurns;
 for(const field of ['templates','thresholds','quality']){
  legacy[field].other=legacy[field].stop;delete legacy[field].stop;
 }
 assert.deepEqual(loadModel(legacy),model);
+const oldV3=structuredClone(model);delete oldV3.shortTurns;
+assert.deepEqual(loadModel(oldV3),oldV3);
+const single={...samples,left:samples.left.map(x=>x.slice(15)),right:samples.right.map(x=>x.slice(15))};
+const singleModel=loadModel(train(single));
+assert(singleModel?.shortTurns);
+for(const id of ['left','right'])for(const sample of single[id])assert.equal(recognize(sample,singleModel).id,id);
 assert.equal(loadModel({...legacy,thresholds:{}}),null);
 assert.equal(loadModel({...model,version:99}),null);
 assert.equal(recognize(fixture(4),loadModel(legacy)).id,'stop');

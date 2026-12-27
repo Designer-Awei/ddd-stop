@@ -12,12 +12,12 @@ class VoiceFeatures extends AudioWorkletProcessor{
   this.active=false;
   this.port.onmessage=e=>{
    const {active,packed,personal,session,lang,gate}=e.data;
-   this.personal=personal;this.stopper=null;
+   this.personal=personal;this.support=null;
    this.active=active;this.packed=packed;this.gate=gate;this.session=session;
    this.missing=0;this.i=0;this.total=0;this.postAt=this.n;
    this.ring.fill(0);
-   if(active&&personal)this.stopper=new PackVoice('zh',{
-    command:e=>{if(e.id==='stop')this.stopHit=e;}
+   if(active&&personal)this.support=new PackVoice('zh',{
+    command:e=>{if(['left','right','stop'].includes(e.id))this.supportHit=e;}
    });
    if(active&&packed){
     if(this.voice?.lang===lang)this.voice.reset();
@@ -38,10 +38,10 @@ class VoiceFeatures extends AudioWorkletProcessor{
   const session=this.session;
   if(!this.packed){
    // Personal templates run on the main thread. Keep the built-in
-   // Mandarin stop detector alongside them, including the 挺 pronunciation.
-   this.stopHit=null;
-   if(this.stopper)this.stopper.feed(loud?feature(this.linear,sampleRate,true):this.blank,loud,time);
-   this.port.postMessage({session,time,rms,f:f||new Float32Array(14),stopHit:this.stopHit});
+   // Mandarin turns and stop (including 挺) active alongside older profiles.
+   this.supportHit=null;
+   if(this.support)this.support.feed(loud?feature(this.linear,sampleRate,true):this.blank,loud,time);
+   this.port.postMessage({session,time,rms,f:f||new Float32Array(14),supportHit:this.supportHit});
    return;
   }
   this.hit=this.start=this.end=this.final=null;
@@ -53,7 +53,7 @@ class VoiceFeatures extends AudioWorkletProcessor{
  process(inputs,outputs){
   const input=inputs[0]?.[0];
   // Quiet microphone samples still have a channel. A disconnected
-  // graph has none. Never pass it off as valid silence to the latch.
+  // graph has none. Never pass it off as valid silence to the motion timer.
   if(this.active&&!input){
    this.missing+=outputs[0]?.[0]?.length||128;
    if(this.missing>=sampleRate*.20){

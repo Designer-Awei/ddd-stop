@@ -1,7 +1,7 @@
 // Local feature extraction for built-in command packs and optional personal templates.
 export const COMMANDS=[
- {id:'left',word:'往左',count:3},
- {id:'right',word:'往右',count:3},
+ {id:'left',word:'左',count:3},
+ {id:'right',word:'右',count:3},
  {id:'reverse',word:'倒',count:2},
  {id:'forward',word:'前进',count:2},
  {id:'stop',word:'停',count:2}
@@ -59,16 +59,21 @@ export function distance(a,b){if(!a?.length||!b?.length)return Infinity;let n=a.
  for(let i=1;i<=n;i++){cur.fill(Infinity);let lo=Math.max(1,Math.floor(i*m/n-m*.32)),hi=Math.min(m,Math.ceil(i*m/n+m*.32));for(let j=lo;j<=hi;j++){let weight=.85+.35*(i/n+j/m)/2;let cost=frameCost(a[i-1],b[j-1])*weight;cur[j]=cost+Math.min(prev[j-1],prev[j]+.04,cur[j-1]+.04);}let tmp=prev;prev=cur;cur=tmp;}
  return prev[m]/Math.max(n,m)+.16*Math.abs(Math.log(n/m));
 }
-// The first Mandarin syllable is shared by 往左 and 往右. Match the final syllable
-// separately in addition to the full utterance, so the shared prefix cannot dominate.
-function commandDistance(a,b,id){let full=distance(a,b);if(id!=='left'&&id!=='right')return full;let tailA=a.slice(Math.floor(a.length*.46)),tailB=b.slice(Math.floor(b.length*.46));return .62*full+.38*distance(tailA,tailB);}
-export function train(samples){let out={version:3,templates:{},thresholds:{},quality:{}};for(const cmd of COMMANDS){let arr=samples[cmd.id]||[];if(arr.length<2)return null;out.templates[cmd.id]=arr.map(x=>reduce(x).map(row=>row.map(n=>Math.round(n*1000)/1000)));}
- for(const cmd of COMMANDS){let key=cmd.id,arr=out.templates[key],intra=arr.map((a,i)=>Math.min(...arr.filter((_,j)=>i!==j).map(b=>commandDistance(a,b,key))));let other=arr.map(a=>Math.min(...Object.entries(out.templates).filter(([k])=>k!==key).flatMap(([k,bs])=>bs.map(b=>commandDistance(a,b,k)))));let typical=Math.max(...intra),gap=Math.min(...other);
+// Older profiles use two-syllable turns with a shared prefix. Keep their
+// scoring unchanged. New turns distinguish the consonant at the beginning.
+function commandDistance(a,b,id,shortTurns){
+ const full=distance(a,b);
+ if(shortTurns||id!=='left'&&id!=='right')return full;
+ return .62*full+.38*distance(a.slice(Math.floor(a.length*.46)),b.slice(Math.floor(b.length*.46)));
+}
+// Worklet pre-roll can contain typed silence frames. JSON requires plain rows.
+export function train(samples,shortTurns=true){let out={version:3,shortTurns,templates:{},thresholds:{},quality:{}};for(const cmd of COMMANDS){let arr=samples[cmd.id]||[];if(arr.length<2)return null;out.templates[cmd.id]=arr.map(x=>reduce(x).map(row=>Array.from(row,n=>Math.round(n*1000)/1000)));}
+ for(const cmd of COMMANDS){let key=cmd.id,arr=out.templates[key],intra=arr.map((a,i)=>Math.min(...arr.filter((_,j)=>i!==j).map(b=>commandDistance(a,b,key,shortTurns))));let other=arr.map(a=>Math.min(...Object.entries(out.templates).filter(([k])=>k!==key).flatMap(([k,bs])=>bs.map(b=>commandDistance(a,b,k,shortTurns)))));let typical=Math.max(...intra),gap=Math.min(...other);
  // A personalized envelope plus a separation check; uncertain commands never change gear or turn.
  out.thresholds[key]=clamp(Math.min(typical*1.45+.12,gap*.91+.04),.20,1.25);
  out.quality[key]=Math.min(...other.map((x,i)=>x-intra[i]));
  }return out;}
-export function recognize(frames,model,early=false){if(!model||frames.length<7)return {id:null,reason:'short'};let a=reduce(frames);let scores=Object.entries(model.templates).map(([id,arr])=>{let d=arr.map(b=>commandDistance(a,b,id)).sort((x,y)=>x-y);return {id,cost:d[0]*.78+(d[1]??d[0])*.22};}).sort((a,b)=>a.cost-b.cost);
+export function recognize(frames,model,early=false){if(!model||frames.length<7)return {id:null,reason:'short'};let a=reduce(frames);let scores=Object.entries(model.templates).map(([id,arr])=>{let d=arr.map(b=>commandDistance(a,b,id,model.shortTurns)).sort((x,y)=>x-y);return {id,cost:d[0]*.78+(d[1]??d[0])*.22};}).sort((a,b)=>a.cost-b.cost);
  const best=scores[0],second=scores[1],gap=second.cost-best.cost,ratio=best.cost/(second.cost+1e-9);
  // Early decisions deliberately require stronger evidence and a nearly full-duration match.
  let enough=!early||model.templates[best.id].some(b=>a.length>=b.length*.82);
@@ -80,7 +85,7 @@ export function recognize(frames,model,early=false){if(!model||frames.length<7)r
 export function loadModel(m){
  if(m?.version===2){
   const renamed=group=>Object.fromEntries(COMMANDS.map(({id})=>[id,group?.[id==='stop'?'other':id]]));
-  m={version:3,templates:renamed(m.templates),thresholds:renamed(m.thresholds),quality:renamed(m.quality)};
+  m={version:3,shortTurns:false,templates:renamed(m.templates),thresholds:renamed(m.thresholds),quality:renamed(m.quality)};
  }
  return validModel(m)?m:null;
 }
@@ -122,12 +127,45 @@ export class StreamingMatcher{
  let best=rank[0],next=rank[1];if(!best||!Number.isFinite(best.cost)||this.count<4)return {id:null,candidate:null,turn:false,progress:0,strong:false};
  const limit=this.model.thresholds[best.id]||.6,gap=next.cost-best.cost,ratio=best.cost/(next.cost+1e-9);
  const turn=rank.slice(0,2).some(x=>['left','right'].includes(x.id)&&x.cost<Math.max(.26,(this.model.thresholds[x.id]||.6)*1.22)&&x.cost-best.cost<.075);
- // Left/right share 往: require evidence from the second syllable. Single-syllable
- // 倒 can be matched from its much shorter prefix. No forced endpoint or silence.
- const minProgress={left:.55,right:.55,reverse:.29,forward:.48,stop:.32}[best.id]||.55;
- const accept=best.progress>=minProgress&&best.cost<limit*1.15&&gap>.040&&ratio<.89;
+ // Keep the longer prefix guard for v2/v3 profiles trained on two words.
+ const turnProgress=this.model.shortTurns?.40:.55;
+ const minProgress={left:turnProgress,right:turnProgress,reverse:.29,forward:.48,stop:.32}[best.id]||.55;
+ // A weak partial match can be the final syllable of a longer command.
+ // Near the edge of a personal template, require a clearer lead over other
+ // words. The independent built-in brake detector still fires immediately.
+ const close=best.cost<limit*.80;
+ const accept=best.progress>=minProgress&&best.cost<limit*1.10&&gap>(close?.040:.13)&&ratio<.89;
  const strong=accept&&gap>.09&&ratio<.77;
  return {id:accept?best.id:null,candidate:best.id,turn,progress:best.progress,strong,cost:best.cost,margin:gap};
+ }
+}
+
+// Personal templates can predate single-syllable turns. Let the built-in
+// recognizer fill those gaps, without counting two matches of the same word
+// as two presses. A second hit from the same detector is a real renewal.
+export class PersonalDecisions{
+ constructor(){this.reset();}
+ reset(){this.last=null;this.braked=false;}
+ choose(personal,pack,loud,t){
+  if(!loud)this.braked=false;
+  const stop=pack?.id==='stop'?pack:personal?.id==='stop'?personal:null;
+  if(stop){
+   const emit=!this.braked;
+   this.braked=true;this.last=null;
+   return emit?stop:null;
+  }
+  const turn=pack?.id==='left'||pack?.id==='right'?pack:null;
+  if(this.braked&&!turn)return null;
+  if(turn)this.braked=false;
+  const hit=turn||personal;
+  if(!hit)return null;
+  const source=turn?'pack':'personal';
+  if(this.last?.id===hit.id&&t-this.last.t<420&&this.last.source!==source){
+   this.last=null;
+   return null;
+  }
+  this.last=turn&&personal?null:{id:hit.id,t,source};
+  return hit;
  }
 }
 

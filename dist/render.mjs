@@ -326,7 +326,7 @@ export class ParkingRender{
  // Ground direction labels, centre arrows and parking bay numbers.
  if(!ramp){let groundTex=textureText('R','SLOW', 'transparent','#f3eee0',256,128);let ground=shape(this.parking,new THREE.PlaneGeometry(1.0,.52),new THREE.MeshBasicMaterial({map:groundTex,transparent:true,depthWrite:false}),0,.024,road-2.1,-Math.PI/2,0,0,false);line(this.parking,[0,road-3],[0,road-4.1],.15,linewhite,.031);line(this.parking,[-.33,road-3.65],[0,road-4.1],.13,linewhite,.032);line(this.parking,[.33,road-3.65],[0,road-4.1],.13,linewhite,.032);
  }
- for(let o of level.obstacles){if(o.pillar)continue;let object;if(o.barrier)object=buildBarrier(o,level);else object=makeCar({w:o.w,l:o.l,color:o.color},o.model);if(!o.barrier)seatOnRoad(object,o.w,o.l);object.position.set(o.x,0,o.z);object.rotation.y=o.h;this.parking.add(object);}
+ for(let o of level.obstacles){if(o.pillar)continue;let object;if(o.barrier)object=buildBarrier(o,level);else object=makeCar({w:o.w,l:o.l,color:o.color},o.model,true);if(!o.barrier)seatOnRoad(object,o.w,o.l);object.position.set(o.x,0,o.z);object.rotation.y=o.h;this.parking.add(object);}
  // Concrete seams, floor drains and safety painted edge areas.
  if(!ramp&&!alley){for(let side of [-1,1])for(let z of [3.6,road-2.5]){let x=side*(level.side-.95);box(this.parking,.55,.025,.88,black,x,.027,z,0,false);for(let j=0;j<7;j++)box(this.parking,.48,.018,.045,steel,x,.047,z-.36+j*.12,0,false);}
  for(let side of [-1,1])for(let z=1.2;z<road-1;z+=2.0)line(this.parking,[side*(level.side-.55),z],[side*(level.side-.55),z+.8],.07,yellow,.019);
@@ -443,6 +443,9 @@ export class ParkingRender{
  for(let l of this.signal){let col=l.j===0?0x58d98c:l.j===1?0xffb833:0xff4941;l.m.color.setHex(l.j===lit?col:0x34404a);l.m.emissive.setHex(col);l.m.emissiveIntensity=l.j===lit?1.45:.04;}
   for(let i=this.confetti.length-1;i>=0;i--){let c=this.confetti[i];c.life-=dt;c.v.y-=9*dt;c.p.position.addScaledVector(c.v,dt);c.p.position.y=Math.max(.04,c.p.position.y);c.p.rotation.x+=dt*5;c.p.material.opacity=Math.min(1,c.life*2);if(c.life<=0){c.p.removeFromParent();c.p.geometry.dispose();c.p.material.dispose();this.confetti.splice(i,1);}}
  this.idleClock+=dt;let active=moved>.002||Math.abs(anim.v)>.01||Math.abs(anim.steer)>.015||this.shake>0||this.confetti.length>0||cameraMoved;
+ // The car is hidden only in the cabin passes. Refresh the shadow
+ // texture even if the camera changes while the vehicle is stationary.
+ if(this.camMode!==this.lastView)this.renderer.shadowMap.needsUpdate=true;
  let changed=this.viewDirty||this.camMode!==this.lastView||this.lastGear!==(anim.gear??s.gear);
  if(!active&&!changed&&this.idleClock<.55)return;this.idleClock=0;this.viewDirty=false;this.lastView=this.camMode;this.lastGear=anim.gear??s.gear;
  if(this.finished){this.finishShot(bs,s);return;}

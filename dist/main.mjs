@@ -5,7 +5,7 @@ import {walkGuide,aimAtBay} from './guide.mjs';
 import {ParkingRender} from './render.mjs';
 import {stageAt,advance,stageIndex,stageLabel,compactLabel,numberOf,parseStageNumber} from './courses.mjs';
 import {cars,state,clearance,boxes,step,clamp,score,isParked} from './physics.mjs';
-import {COMMANDS,feature,train,validModel,loadModel,Segmenter,RealtimeVoice} from './voice.mjs';
+import {COMMANDS,feature,train,validModel,loadModel,Segmenter,RealtimeVoice,PersonalDecisions} from './voice.mjs';
 import {VoiceMotion,tuning,defaults,response,readout,powerFromRms} from './voice-drive.mjs';
 import {PackVoice,words,commandIds as ids} from './command-pack.mjs';
 import {samplePlayer} from './voice-samples.mjs';
@@ -75,23 +75,31 @@ let firstVisit=!voiceModel,profile=voiceModel?'personal':locale,cfg=tuning({gain
 try{
  firstVisit=firstVisit&&!['dao-first-v1','dao-parking-v1','dao-ui-v6','dao-drive-v1'].some(key=>store.getItem(key));
  const saved=JSON.parse(store.getItem('dao-drive-v1')||'null');
- if(saved){cfg=tuning(saved);if(['zh','en'].includes(saved.profile)||saved.profile==='personal'&&voiceModel)profile=saved.profile;}
+ if(saved){
+  cfg=tuning(saved);
+  if(['zh','en'].includes(saved.profile)||saved.profile==='personal'&&voiceModel)profile=saved.profile;
+  if(saved.duration!==cfg.duration)store.setItem('dao-drive-v1',JSON.stringify({...saved,duration:cfg.duration}));
+ }
 }catch{}
 micSensitivity=cfg.gain;
 const motion=new VoiceMotion(),player=samplePlayer();
 const language=()=>profile==='en'?'en':'zh',packTitle=()=>profile==='personal'?tr('个人普通话'):language()==='zh'?tr('内置普通话'):'English';
 const usingPack=()=>!cal?.recording&&!(voiceModel&&(profile==='personal'||modalType==='voice'));
 const labelFor=id=>words[language()][ids.indexOf(id)];
+const secondsLabel=()=>cfg.duration.toFixed(1)+(locale==='zh'?' 秒':' s');
+const timingHint=()=>tr('每次 {time}，重复口令可续时。').replace('{time}',secondsLabel());
+const driveMotto=()=>tr('说一次，开 {time}。').replace('{time}',secondsLabel());
 const stopCue=()=>language()==='zh'?tr('说「停」或「挺」刹车。'):tr('说「stop」刹车。');
 const stopHint=()=>tr('说「')+labelFor('stop')+tr('」刹车');
 function syncVoiceHints(){
  $('stopCue').textContent=stopCue();
  $('hint').textContent=mode==='touch'?tr('松开油门刹车'):stopHint();
- if(mode==='mic'&&uiScreen==='lobby')$('slogan').textContent=tr('一次口令，持续驾驶。');
+ if(mode==='mic'&&uiScreen==='lobby')$('slogan').textContent=driveMotto();
 }
 const micGate=()=>Math.max(.005,baseline*1.38+.0028);
 let audioInput=null,audioStamp=-Infinity,tickOrigin=0,deliveredAt=-Infinity,deliveryMs=0;
-let fallbackStop=null,featurePersonal=false,pendingVoice=null,stopBlocked=false;
+const personalDecisions=new PersonalDecisions();
+let fallbackSupport=null,featurePersonal=false,pendingVoice=null;
 // AudioContext time advances even while the main thread compiles shaders.
 // A continuous queue is safe to replay at capture time. A broken capture
 // clock, missing track, or genuinely stale queue must cancel the session.
@@ -122,13 +130,13 @@ function applyVoice(id,preview=false,latency=null,at=performance.now()){
  if(!word||id==='other')return;
  if(!preview){
   if(mode!=='mic'||!running||paused||modalType||s.status!=='running'||manualDir||keyDir||override||!healthyMic())return;
-  if(!motion.commit(id,at,s))return;
+  if(!motion.commit(id,at,s,cfg.duration))return;
   if(id==='reverse')setGear('R',false);
   if(id==='forward')setGear('D',false);
   voiceDir=motion.direction;
   rtPhase=motion.id||'braking';
  }
- lastInstruction={id,latency,at,deliveryMs:Math.round(deliveryMs),preview,
+ lastInstruction={id,latency,at,expiresAt:preview?null:motion.expiresAt,deliveryMs:Math.round(deliveryMs),preview,
   strength:preview?0:motion.strength,speedBefore:preview?0:s.v};
  if(preview){
   lastVoice=tr('听到「')+word+tr('」')+(Number.isFinite(latency)?' · '+Math.round(latency)+' ms':'');
@@ -169,7 +177,7 @@ const segmenter=new Segmenter(frames=>{if(cal?.recording){cal.recording=false;le
 function wantsFeatures(){
  return !!(healthyMic()&&!document.hidden&&(cal?.recording||voiceTest||!preparingStage&&!override&&!manualDir&&!keyDir&&!paused&&running&&!modalType&&s?.status==='running'));
 }
-function feedFeatures(f,rms,time,capture=performance.now(),stopHit=null){
+function feedFeatures(f,rms,time,capture=performance.now(),supportHit=null){
  if(!wantsFeatures()||performance.now()<micCal||f?.length!==(usingPack()?24:14))return;
  const gate=micGate(),loud=rms>gate;
  if(cal?.recording){segmenter.push(f,loud,time);return;}
@@ -178,13 +186,8 @@ function feedFeatures(f,rms,time,capture=performance.now(),stopHit=null){
  pendingVoice=null;
  rt?.feed(f,loud,time);
  recordPower(rms,loud,gate);
- // The stop detector and personal matcher may finish on the same frame.
- // Discard any lower-priority match from the tail of a braking utterance.
- if(!loud)stopBlocked=false;
- if(stopHit||pendingVoice?.id==='stop'){
-  if(!stopBlocked)applyVoice('stop',voiceTest,(stopHit||pendingVoice).latency,capture);
-  stopBlocked=true;
- }else if(pendingVoice&&!stopBlocked)applyVoice(pendingVoice.id,voiceTest,pendingVoice.latency,capture);
+ const hit=usingPack()?pendingVoice:personalDecisions.choose(pendingVoice,supportHit,loud,time);
+ if(hit)applyVoice(hit.id,voiceTest,hit.latency,capture);
 }
 function recordPower(rms,loud,gate){
  if(loud){
@@ -210,7 +213,7 @@ function receiveFrame(m,clock){
     m.time<workletCutoff||m.time<=audioStamp)return;
  const now=performance.now();
  deliveryMs=Math.max(0,clock-m.time);
- // A live stream of quiet frames keeps the command. Missing frames or
+ // Quiet frames advance the timer on the audio clock. Missing frames or
  // a backlog must brake and invalidate every queued decision in the batch.
  if(deliveryMs>queueLimit||Number.isFinite(audioStamp)&&m.time-audioStamp>audioTimeout){
   resetVoiceSegment();return;
@@ -230,11 +233,11 @@ function receiveFrame(m,clock){
   if(m.start)rt.hooks.start(m.start);
   recordPower(m.rms,m.state.loud,micGate());
   if(m.hit)applyVoice(m.hit.id,voiceTest,m.hit.latency,at);
- }else feedFeatures(m.f,m.rms,m.time,at,m.stopHit);
+ }else feedFeatures(m.f,m.rms,m.time,at,m.supportHit);
  if(!voiceTest&&!cal?.recording)tickSound(dt,at);
 }
-function voiceInput(){
- const out=motion.drive(cfg);
+function voiceInput(at){
+ const out=motion.drive(cfg,at);
  voiceDir=out.direction;
  rtPhase=motion.id||(Math.abs(s.v)>.002?'braking':rtVoice?.active?'listening':'quiet');
  return {...out,gear};
@@ -243,7 +246,7 @@ function voiceInput(){
 // Old audio sessions cannot step the simulation after a takeover or pause.
 function tickSound(dt,at){
  if(mode!=='mic'||voiceTest||paused||!running||modalType||s.status!=='running'||override||manualDir||keyDir)return;
- audioInput={...voiceInput(),clocked:true};
+ audioInput={...voiceInput(at),clocked:true};
  advanceDriving(dt,audioInput,at,false);
  if(lastInstruction?.at===at)lastInstruction.speedAfter=s.v;
 }
@@ -267,7 +270,7 @@ async function startFeatureWorklet(ctx,source,stream){
 }
 function resetVoiceSegment(){
  captureSession++;audioStamp=-Infinity;audioInput=null;segmenter.reset();rtVoice?.reset();motion.cancel();voiceDir=0;rtReceived=-Infinity;
- deliveredAt=-Infinity;waitingAt=null;deliveryMs=0;pendingVoice=null;stopBlocked=false;fallbackStop?.reset();
+ deliveredAt=-Infinity;waitingAt=null;deliveryMs=0;pendingVoice=null;personalDecisions.reset();fallbackSupport?.reset();
  if(s&&mode==='mic'){s.steer=0;s.bend=s.bendExit=false;}
  rawVoice=false;workletCutoff=audioContext?audioContext.currentTime*1000:-Infinity;rtPhase='quiet';
  $('driveState').hidden=true;
@@ -276,12 +279,12 @@ function resetVoiceSegment(){
 function closeVoicePanel(){cal=null;voiceTest=false;voiceDir=0;resetVoiceSegment();updateMicUI();resume();setSettings(true);}
 function startTraining(leftRight=false){stopSpeech();voiceTest=false;let subset=leftRight&&voiceModel?COMMANDS.filter(c=>['left','right'].includes(c.id)):COMMANDS;let samples=leftRight&&voiceModel?Object.fromEntries(Object.entries(voiceModel.templates).filter(([k])=>!['left','right'].includes(k))):{};cal={samples,index:0,tasks:subset.flatMap(c=>Array.from({length:c.count},(_,i)=>({...c,take:i+1}))),recording:false,deadline:0};resetVoiceSegment();showVoicePanel();}
 function showVoicePanel(message=''){paused=true;if(s)s.v=0;let task=cal?.tasks[cal.index],total=cal?.tasks.length||12,done=cal?.index||0;let quality=voiceModel&&Object.entries(voiceModel.quality||{}).filter(([,gap])=>gap<.06).length;
- openModal('voice',`<div class="label">${tr("LOCAL VOICE · 本地声学匹配")}</div><h2>${task?tr('训练你的中文声令'):voiceModel?tr('你的声音已训练'):tr('个人普通话训练')}</h2><p>${task?tr('按下录制后自然说一次词语，停一下。不要刻意拉长。'):voiceModel?tr('试说“往左 / 往右 / 倒 / 前进 / 停”。试音时车不会动。'):tr('只有内置语音识别不准时才需要录制。训练后可在语音包中切换。')}</p>
- <div class="voice-card">${task?`<div class="voice-track"><i style="width:${done/total*100}%"></i></div><small>${done+1} / ${total} ${tr("· 第")} ${task.take} ${tr("次")}</small><div class="voice-word">${task.word}</div><small>${task.id==='stop'?tr('说「停」，识别后立即开始减速'):tr('保持自然音量，和游戏中一样说')}</small>`:`<div class="voice-word">${voiceModel?tr('试说声令'):'往左 · 往右'}</div><div class="voice-steps">${COMMANDS.map(c=>`<b class="${voiceModel?'done':''}">${c.word}</b>`).join('')}</div>`}
+ openModal('voice',`<div class="label">${tr("LOCAL VOICE · 本地声学匹配")}</div><h2>${task?tr('训练你的中文声令'):voiceModel?tr('你的声音已训练'):tr('个人普通话训练')}</h2><p>${task?tr('按下录制后自然说一次词语，停一下。不要刻意拉长。'):voiceModel?tr('试说「左、右、倒、前进、停」。试音时车不会动。'):tr('只有内置语音识别不准时才需要录制。训练后可在语音包中切换。')}</p>
+ <div class="voice-card">${task?`<div class="voice-track"><i style="width:${done/total*100}%"></i></div><small>${done+1} / ${total} ${tr("· 第")} ${task.take} ${tr("次")}</small><div class="voice-word">${task.word}</div><small>${task.id==='stop'?tr('说「停」，识别后立即开始减速'):tr('保持自然音量，和游戏中一样说')}</small>`:`<div class="voice-word">${voiceModel?tr('试说声令'):'左 · 右'}</div><div class="voice-steps">${COMMANDS.map(c=>`<b class="${voiceModel?'done':''}">${c.word}</b>`).join('')}</div>`}
  <div class="voice-meter"><i id="voiceMeter"></i></div><div id="voiceStatus" class="voice-status">${message||(task?tr('准备录制'):voiceModel?(quality?tr('个别读音较接近；试说检查，必要时重训。'):tr('已保存音色特征，可直接试说。')):tr('约 30 秒，一次训练，保存在本机。'))}</div></div>
  ${task?`<button id="recordWord" class="cta">${tr("录制「")}${task.word}${tr("」")}</button>`:`<button id="trainVoice" class="cta">${voiceModel?tr('重新训练'):tr('开始 12 次录制')}</button>`}
  <div class="voice-actions"><button id="voiceBack">${task?tr('取消训练'):tr('返回')}</button>${!task?(voiceModel?tr('<button id="retrainLR">仅重录左右</button>'):'')+tr('<button id="nativeVoice">手动转向备用</button>'):''}</div>
- <p class="caption2">${tr("仅在本机保存声音特征。说一次就会持续执行，换口令可切换动作。「停」和「挺」都能刹车。")}</p>`);
+ <p class="caption2">${tr("仅在本机保存声音特征。「停」和「挺」都能刹车。")}</p>`);
  if(task)$('recordWord').onclick=()=>{if(cal.recording)return;resetVoiceSegment();cal.recording=true;cal.deadline=performance.now()+5000;$('recordWord').disabled=true;$('recordWord').textContent=tr('正在听…');$('voiceStatus').textContent=tr('请现在说出「')+task.word+tr('」');};
  else{$('trainVoice').onclick=()=>startTraining(false);if($('retrainLR'))$('retrainLR').onclick=()=>startTraining(true);$('nativeVoice').onclick=()=>{closeVoicePanel();notify(tr('可用下面左右按钮立即微调方向'),1600);};}
  $('voiceBack').onclick=closeVoicePanel;
@@ -426,7 +429,7 @@ function updateCarPanel(){
  $('missionName').textContent=tr(l.name);$('missionLoc').textContent=locationTitle(l);
  $('trackPicker').setAttribute('aria-label',tr('切换关卡，当前第 ') +numberOf(level)+tr(' 关 ')+tr(l.name));
  $('missionBrief').textContent=stageBrief(l);
- $('slogan').textContent=mode==='mic'?tr('一次口令，持续驾驶。'):tr('按住就走，松开刹车。');
+ $('slogan').textContent=mode==='mic'?driveMotto():tr('按住就走，松开刹车。');
  $('garageIndex').textContent=truck?'T':two(viewedCar+1);
  $('carName').textContent=truck?tr('专用半挂车'):tr(c.name);
  $('carSpec').textContent=truck?tr('铰接运输 · 固定车型'):tr(c.desc);
@@ -533,7 +536,7 @@ function help(){
   [tr('转向调位'),tr('按住左右键边走边转。方向不合适时，切 D 挡前进调直，再切回 R 挡。')],
   [tr('紧急刹车'),tr('点「刹车」松开油门、回正车轮，给车辆留出减速距离。')]
  ]:[
-  [tr('持续驾驶'),tr('校准时安静 1 秒。口令说一次就会持续执行，换口令切换动作。')],
+  [tr('指令时长'),timingHint()+tr('新口令立即替换，时间到自动回正减速。可在声控设置中调节。')],
   [tr('刹车'),stopCue()+' '+tr('刹车后仍会滑行一小段，也可点「刹车」。')],
   [tr('调整方向'),tr('说「')+labelFor('left')+tr('」或「')+labelFor('right')+tr('」。轻声微调，大声加速、加大转角。')],
   [tr('前进与倒车'),tr('R 挡倒车，D 挡前进。说「')+labelFor('reverse')+tr('」或「')+labelFor('forward')+tr('」换挡并回正。')]
@@ -542,9 +545,18 @@ function help(){
  tips.push([tr('停稳得分'),tr('挂 R 挡在停车区内停稳 1.3 秒，车尾越贴墙得分越高。注意避开车辆、护栏和指挥员。')]);
  openModal('help',`<div class="label">DRIVER GUIDE</div><h2>${touch?tr('触控'):tr('声控')}${tr("倒车指南")}</h2>
   <p>${tr("跟车视角能看到车尾的预计轨迹，座舱里有实时倒车影像。")}</p>
-  <div class="rule">${tips.map(([key,detail])=>'<div><b>'+key+'</b><span>'+detail+'</span></div>').join('')}</div>
+  <div class="guide-topics">${tips.map(([name],i)=>'<button data-guide="'+i+'" aria-controls="guide-'+i+'" aria-pressed="'+(i===0)+'">'+name+'</button>').join('')}</div>
+  <div class="rule">${tips.map(([key,detail],i)=>'<div id="guide-'+i+'" data-active="'+(i===0)+'"><b>'+key+'</b><span>'+detail+'</span></div>').join('')}</div>
   <p class="caption2">${tr("方向键驾驶，C 切视角，R 重来。车外用 WASD 或摇杆移动指挥员，拖动转头，空格跳跃。")}</p>
   <button class="cta" id="resume">${inLobby?tr('返回大厅'):tr('回到驾驶')}</button>`);
+ const topics=modal.querySelectorAll('[data-guide]');
+ for(const button of topics)button.onclick=()=>{
+  for(const other of topics){
+   const active=other===button;
+   other.setAttribute('aria-pressed',String(active));
+   $('guide-'+other.dataset.guide).dataset.active=String(active);
+  }
+ };
  $('resume').onclick=resume;
 }
 function resume(){paused=false;hideModal();if(mode==='mic')resetVoiceSegment();if(uiScreen==='lobby')updateCarPanel();}
@@ -612,11 +624,11 @@ function readVolume(now,dt){
   featureAt=now;deliveryMs=0;
   const f=feature(buffer,audioContext.sampleRate,packed)||new Float32Array(packed?24:14);
   if(!packed&&!cal?.recording){
-   fallbackStop??=new PackVoice('zh',{command:e=>{if(e.id==='stop')fallbackStop.hit=e;}});
-   fallbackStop.hit=null;
-   fallbackStop.feed(isLoud?feature(buffer,audioContext.sampleRate,true):new Float32Array(24),isLoud,now);
+   fallbackSupport??=new PackVoice('zh',{command:e=>{if(['left','right','stop'].includes(e.id))fallbackSupport.hit=e;}});
+   fallbackSupport.hit=null;
+   fallbackSupport.feed(isLoud?feature(buffer,audioContext.sampleRate,true):new Float32Array(24),isLoud,now);
   }
-  feedFeatures(f,rms,now,now,!packed&&!cal?.recording?fallbackStop?.hit:null);
+  feedFeatures(f,rms,now,now,!packed&&!cal?.recording?fallbackSupport?.hit:null);
  }
  if(cal?.recording&&now>cal.deadline){cal.recording=false;resetVoiceSegment();showVoicePanel(tr('没听到完整词语，再录一次。'));}
  const actual=powerFromRms(rms,floor,cfg.gain);
@@ -732,7 +744,7 @@ function inputs(now,dt){readVolume(now,dt);let driver=renderer?.camMode===1,left
    if(age<queueLimit&&wall-waitingAt<60)return {...brake,clocked:true};
    resetVoiceSegment();
   }
-  if(!featureNode&&performance.now()-rtReceived<=audioTimeout)return voiceInput();
+  if(!featureNode&&performance.now()-rtReceived<=audioTimeout)return voiceInput(now);
  }
  voiceDir=0;rtPhase='quiet';return brake;
 }
@@ -757,7 +769,8 @@ function refreshHud(a=s){
  $('driveState').hidden=!active;
  if(active){
   $('driveLabel').textContent=(s.bendExit?tr('自动回正'):labelFor(motion.id))+' · '+Math.round(motion.strength*100)+'%';
-  $('driveStrength').style.transform='scaleX('+motion.strength+')';
+  const clock=featureNode?rtReceived:performance.now();
+  $('driveTime').style.transform='scaleX('+(motion.remaining(clock)/motion.durationMs).toFixed(3)+')';
  }
  const ramp=s.level.ramp,onRamp=ramp&&pose.z>ramp.flat-.8;
  $('rampCue').hidden=!onRamp;$('nearTarget').hidden=!!onRamp;
@@ -791,21 +804,23 @@ function refreshHud(a=s){
  const t=Math.floor(s.elapsed);
  $('record').textContent='REC · '+two(Math.floor(t/60))+':'+two(t%60);
 }
-const adjustments=[['sensitivity','sensvalue','gain'],['turnPower','turnValue','steer'],['drivePower','driveValue','speed']];
+const adjustments=[['sensitivity','sensvalue','gain'],['turnPower','turnValue','steer'],['drivePower','driveValue','speed'],['duration','durationValue','duration']];
 function syncTuning(){
  $('pack').querySelector('[value=personal]').hidden=!voiceModel;
  $('pack').value=profile;
  for(const [control,output,key] of adjustments){
   const el=$(control),n=cfg[key];
-  el.value=Math.round(n*100);
-  $(output).textContent=el.value+'%';
+  const timed=key==='duration';
+  el.value=timed?n:Math.round(n*100);
+  $(output).textContent=timed?secondsLabel():el.value+'%';
+  el.setAttribute('aria-valuetext',$(output).textContent);
   el.style.setProperty('--fill',100*(el.value-el.min)/(el.max-el.min)+'%');
  }
- soundAt=-Infinity;
+ syncVoiceHints();soundAt=-Infinity;
 }
 for(const [control,output,key] of adjustments){
  $(control).addEventListener('input',()=>{
-  cfg=tuning({...cfg,[key]:+$(control).value/100});
+  cfg=tuning({...cfg,[key]:+$(control).value/(key==='duration'?1:100)});
   syncTuning();saveTuning();
  });
 }
@@ -886,7 +901,7 @@ function openLesson(){
    <div id="lessonWords"></div>
    <div id="lessonMeterTrack" hidden><i id="lessonMeter"></i></div>
    <div id="lessonStatus" role="status"></div>
-   <div class="lesson-tip">${tr("轻声微调，大声加速、加大转角。")}<br>${tr("动作持续到下条口令。")} <strong>${stopCue()}</strong></div>
+   <div class="lesson-tip">${tr("轻声微调，大声加速、加大转角。")}<br>${timingHint()} <strong>${stopCue()}</strong></div>
    <div class="lesson-actions">
     <button class="cta" id="lessonGo"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg> <span id="lessonGoText"></span></button>
     <button class="text-button" id="lessonTouch"><svg class="ico" aria-hidden="true"><use href="#i-pad"/></svg> ${tr("用触控玩")}</button>
@@ -1106,7 +1121,13 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])view.addEvent
  if(e.pointerId===lookPointer){lookPointer=null;lastLook=null;}
 });
 window.addEventListener('blur',()=>{releaseTurntable();lookPointer=null;lastLook=null;});
-$('lobbyFullscreen').onclick=$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement){await document.exitFullscreen();return;}await document.documentElement.requestFullscreen();await screen.orientation?.lock?.('landscape').catch(()=>{});}catch{notify(tr('请横转手机，获得宽屏视角'),1700);}};
+// Use the phone's current viewport, including portrait in full screen.
+$('lobbyFullscreen').onclick=$('fullscreen').onclick=async()=>{
+ try{
+  if(document.fullscreenElement)await document.exitFullscreen();
+  else await document.documentElement.requestFullscreen();
+ }catch{notify(tr('当前浏览器不支持全屏，可直接游玩'),1700);}
+};
 function advanceDriving(dt,input,now,onScreen){
  const walking=onScreen?walkerInput():null;
  for(let left=dt;left>.0000001;){
@@ -1140,4 +1161,4 @@ if(running&&!paused&&s.status==='running'){advanceDriving(dt,input,now,true);}el
 try{renderer=new ParkingRender($('view'));}catch(e){console.error('WebGL unavailable',e);$('view').innerHTML=tr('<div class="error-ui">当前设备不支持 WebGL 3D 渲染。请使用 Chrome、Safari 或微信内置浏览器重新打开。</div>');}
 newGame(level,false);$('venue').dataset.view='outside';$('sensitivity').value=Math.round(micSensitivity*100);$('sensvalue').textContent=$('sensitivity').value+'%';$('power').value=Math.round(power*100);$('powertext').textContent=$('power').value+'%';setMode(mode);showLobby();syncTuning();updateMicUI();if(firstVisit)openLesson();$('boot').hidden=true;requestAnimationFrame(frame);
 // Testable status; voice processing is entirely local, no remote transcription.
-window.__parkingStatus=()=>({screen:uiScreen,locale,settingsOpen,previewCar:viewedCar,lobbyAngle,inspecting,zoom,tilt,selected:progress.selected,initialView,sensitivity:micSensitivity,level,stage:numberOf(level),stageType:stageAt(level).type,venue:stageAt(level).scene,bend:s.bend,bendExit:!!s.bendExit,elevation:altitude(s.level,s.z),entryView:entryView(),cleared:clearedCount(),best:progress.best[level]||0,mode,trial:trialCar>=0,carIndex:s.carIndex,paused,running,modalType,micActive:!!micStream,worklet:!!featureNode,dist:s.dist,v:s.v,status:s.status,score:s.score,coins:progress.coins,owned:progress.owned.slice(),pos:[s.x,s.z,s.h,s.t],renderer:!!renderer,drawCalls:renderer?.renderer?.info?.render?.calls??0,view:['outside','cockpit','follow'][renderer?.camMode||0],gear,voiceDir,voiceTrained:!!voiceModel,voiceTraining:cal?.index??null,rtPhase,pack:profile,cfg:{...cfg},steer:s.steer,command:s.command,voiceLevel:micLevel,gate:micGate(),audioClock:!!audioInput,voiceStrength:motion.strength,braking:!!s.braking,rtCommand:motion.id,lastInstruction,audioSession:captureSession,audioReady:!!healthyMic(),activeSpeech:!!rtVoice?.active,guide:{...s.guide},eyeHeight:1.60,voiceEpoch:rtVoice?.epoch??null});
+window.__parkingStatus=()=>({screen:uiScreen,locale,settingsOpen,previewCar:viewedCar,lobbyAngle,inspecting,zoom,tilt,selected:progress.selected,initialView,sensitivity:micSensitivity,level,stage:numberOf(level),stageType:stageAt(level).type,venue:stageAt(level).scene,bend:s.bend,bendExit:!!s.bendExit,elevation:altitude(s.level,s.z),entryView:entryView(),cleared:clearedCount(),best:progress.best[level]||0,mode,trial:trialCar>=0,carIndex:s.carIndex,paused,running,modalType,micActive:!!micStream,worklet:!!featureNode,dist:s.dist,v:s.v,status:s.status,score:s.score,coins:progress.coins,owned:progress.owned.slice(),pos:[s.x,s.z,s.h,s.t],renderer:!!renderer,drawCalls:renderer?.renderer?.info?.render?.calls??0,view:['outside','cockpit','follow'][renderer?.camMode||0],gear,voiceDir,voiceTrained:!!voiceModel,voiceTraining:cal?.index??null,rtPhase,pack:profile,cfg:{...cfg},steer:s.steer,command:s.command,voiceLevel:micLevel,gate:micGate(),audioClock:!!audioInput,voiceStrength:motion.strength,braking:!!s.braking,rtCommand:motion.id,voiceRemainingMs:Math.round(motion.remaining(featureNode?rtReceived:performance.now())),lastInstruction,audioSession:captureSession,audioReady:!!healthyMic(),activeSpeech:!!rtVoice?.active,guide:{...s.guide},eyeHeight:1.60,voiceEpoch:rtVoice?.epoch??null});

@@ -13,7 +13,7 @@ const pat=(id,n,noise=.055)=>{
   return [...a,id===0?-.3+t*.8:id===1?.45-t*.85:(id-2)*.2,1];});
 };
 const samples=Object.fromEntries(COMMANDS.map((cmd,id)=>[cmd.id,Array.from({length:cmd.count},(_,j)=>pat(id,duration[id]+j-1))]));
-const model=train(samples);assert(validModel(model));
+const model=train(samples,false);assert(validModel(model));
 let results=[],fail=[];
 for(let id=0;id<5;id++)for(let n of [Math.round(duration[id]*.75),duration[id],Math.round(duration[id]*1.15),Math.round(duration[id]*1.4)]) {
  let c=new RealtimeVoice(model,{command:e=>results.push({want:COMMANDS[id].id,got:e.id,latency:e.latency,length:n*20,progress:+e.progress.toFixed(2)})});
@@ -23,7 +23,7 @@ for(let id=0;id<5;id++)for(let n of [Math.round(duration[id]*.75),duration[id],M
 console.log('matches',results);console.log('fail',fail);
 assert.equal(fail.length,0);assert.equal(results.length,20);
 assert(results.every(r=>r.got===r.want&&r.latency<r.length-50)); 
-// Match personal commands and pass confirmed decisions to the real latch.
+// Match personal commands and pass confirmed decisions to the real action timer.
 // Silence, a shared prefix and rejected candidates must leave it unmodified.
 for(const gap of [0,20,40,60,100,180,300]){
  const q=state(0,0),m=new VoiceMotion(),commands=[];
@@ -44,7 +44,7 @@ for(const gap of [0,20,40,60,100,180,300]){
   const prior=m.id,count=commands.length;
   c.feed(f,loud,t);
   if(count===commands.length)assert.equal(m.id,prior);
-  const out=m.drive(defaults);
+  const out=m.drive(defaults,t);
   step(q,.02,{...out,gear});
   if(!out.direction)assert.equal(q.steer,0);
   return out;
@@ -55,11 +55,11 @@ for(const gap of [0,20,40,60,100,180,300]){
   for(const f of pat(id,duration[id],.085))drive(f,true);
   const word=COMMANDS[id].id;
   assert.equal(commands.at(-1),word,'gap '+gap+' ms, expected '+word);
-  const stable=m.drive(defaults);
+  const stable=m.drive(defaults,t);
   for(let i=0;i<gap/20;i++)assert.deepEqual(drive(z,false),stable);
  }
  assert.deepEqual(commands,['right','reverse','left','forward','reverse','stop']);
- assert.equal(m.drive(defaults).volume,0);
+ assert.equal(m.drive(defaults,t).volume,0);
  assert.equal(m.direction,0);
  console.log({gap,onsets,commands});
 }

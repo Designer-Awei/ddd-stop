@@ -3,7 +3,7 @@
 import {packs} from './voice-weights.mjs';
 export const commandIds=['other','left','right','reverse','forward','stop'];
 export const words={
- zh:['','往左','往右','倒','前进','停'],
+ zh:['','左','右','倒','前进','停'],
  en:['','left','right','back','forward','stop']
 };
 const thresholds={zh:[1,.91,.91,.93,.91,.60],en:[1,.92,.92,.95,.94,.66]};
@@ -62,7 +62,7 @@ export class PackVoice{
  }
  reset(){
   this.active=false;this.command=null;this.candidate=0;
-  this.decidedAt=-Infinity;this.repeatedOnset=false;this.rearmed=false;this.boundary=0;this.repeats=0;this.epoch++;
+  this.decidedAt=-Infinity;this.repeatedOnset=false;this.rearmed=false;this.boundary=this.newSpeech=0;this.repeats=0;this.epoch++;
   this.started=this.lastFrame=this.lastLoud=-Infinity;this.loud=false;this.net.reset();this.intent=0;
  }
  begin(t){
@@ -92,7 +92,6 @@ export class PackVoice{
   if(gap>=180){this.finish(t);return;}
   const rearmed=this.rearmed;
   if(gap>=40)this.rearmed=true;
-  if(gap>=80&&t-this.decidedAt>180)this.repeatedOnset=true;
   const p=this.net.score(loud?f:silence);
   let best=1;
   for(let i=2;i<p.length;i++)if(p[i]>p[best])best=i;
@@ -106,6 +105,14 @@ export class PackVoice{
    if(p[0]>.40||prior!==5&&p[prior]<.63)this.boundary++;
    else this.boundary=0;
    if(this.boundary>=2)this.rearmed=true;
+   if(prior!==5&&elapsed>=90&&p[prior]<.40)this.repeatedOnset=true;
+   // Connected speech can jump directly from stop to a new word. The
+   // brake stays active unless a distinct, sustained new onset is certain.
+   if(prior===5&&!stopping&&loud&&elapsed>=240&&p[5]<.015&&p[best]>.975){
+    if(this.newId!==best)this.newSpeech=0;
+    this.newId=best;
+    if(++this.newSpeech>=4)this.rearmed=true;
+   }else this.newSpeech=0;
    if(!rearmed&&this.rearmed){
     // Separate adjacent utterance levels without cancelling the current drive.
     this.started=t;
@@ -115,14 +122,14 @@ export class PackVoice{
    // a distinct onset, not the weakening final consonant of 'stop'.
    if((!stopping&&(elapsed<120||!this.rearmed)||this.command==='stop'&&
        (stopping||elapsed<220))||
-       commandIds[best]===this.command&&(!this.repeatedOnset||elapsed<440)){this.repeats=0;return;}
+       commandIds[best]===this.command&&(!this.repeatedOnset||elapsed<200||!loud||t-this.started<50)){this.repeats=0;return;}
   }
   const age=t-this.started;
   if(gap>60||(!this.command&&age<80)||p[best]<thresholds[this.lang][best]){this.repeats=0;return;}
   this.repeats=best===this.candidate?this.repeats+1:1;this.candidate=best;
   const required=stopping&&p[best]>.94?1:2;
   if(this.repeats<required)return;
-  this.decidedAt=t;this.repeatedOnset=this.rearmed=false;this.repeats=this.boundary=0;
+  this.decidedAt=t;this.repeatedOnset=this.rearmed=false;this.repeats=this.boundary=this.newSpeech=0;
   this.command=commandIds[best];
   this.hooks.command?.({id:this.command,epoch:this.epoch,latency:age,time:t,confidence:p[best]});
  }

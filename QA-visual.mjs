@@ -130,6 +130,31 @@ function meshStats(o){
  });
  return {faces,bytes};
 }
+const detailCounts=[];
+for(const [i,car] of cars.entries()){
+ const hero=makeCar(car,i),parkedCar=makeCar(car,i,true);
+ const a=meshStats(hero),b=meshStats(parkedCar);
+ const x=new T.Box3().setFromObject(hero,true),y=new T.Box3().setFromObject(parkedCar,true);
+ assert.ok(x.min.distanceTo(y.min)<.002&&x.max.distanceTo(y.max)<.002);
+ assert.ok(b.faces<a.faces*.45&&b.bytes<a.bytes*.55);
+ assert.equal(parkedCar.userData.wheels.length,hero.userData.wheels.length);
+ detailCounts.push([a.faces,b.faces]);
+}
+for(const failAt of [0,1,2,3]){
+ const car=state(2,0),player={visible:true},trailer={visible:true},marker={visible:true},pred={visible:false};
+ const original={},scene={};let target=original,passes=0;
+ const gpu={domElement:{clientWidth:844,clientHeight:390},getRenderTarget:()=>target,setRenderTarget:t=>target=t,autoClear:true,clearDepth(){},
+  render(o,cam){
+   passes++;
+   if(o===scene){assert(!player.visible&&!pred.visible&&!marker.visible);assert.equal(trailer.visible,cam===cockpit.driver);}
+   assert.equal(target,passes===1?cockpit.target:original);
+   if(passes===failAt)throw Error('simulated lost frame');
+  }};
+ const draw=()=>cockpit.render(gpu,scene,car,car,player,trailer,marker,pred);
+ if(failAt)assert.throws(draw,/simulated lost frame/);else draw();
+ assert.equal(passes,failAt||3);
+ assert.ok(player.visible&&trailer.visible&&marker.visible&&!pred.visible&&!cockpit.groundGuides.visible&&gpu.autoClear&&target===original);
+}
 const obstacles=new T.Group();
 const neighbour=makeCar(cars[2],2);
 parked.position.set(-2.5,0,2.75);neighbour.position.set(2.5,0,2.75);
@@ -168,4 +193,4 @@ render.snapAngle=true;
 render.drawShowroom(1,.016,Math.PI*.75);
 assert.equal(render.renderer.shadowMap.needsUpdate,true);
 assert.ok(Math.abs(render.showroomCar.rotation.y+Math.PI*.75)<1e-8);
-console.log(JSON.stringify({bars,barriers,lampStates,replayBrake:true,frustumSamples,instantShadow:true,parkedTriangles:after.faces,expandedBytes:expanded,indexedBytes:after.bytes}));
+console.log(JSON.stringify({bars,barriers,lampStates,replayBrake:true,detailCounts,frustumSamples,instantShadow:true,parkedTriangles:after.faces,expandedBytes:expanded,indexedBytes:after.bytes}));

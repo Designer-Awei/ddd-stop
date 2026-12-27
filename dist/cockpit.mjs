@@ -313,13 +313,25 @@ export class Cockpit {
  }
  render(renderer,scene,s,as,player,trailer,marker,pred){
  this.pose(s,as,renderer.domElement.clientWidth/Math.max(1,renderer.domElement.clientHeight));
- this.groundGuides.visible=(as.gear??s.gear)!=='D';marker.visible=false;pred.visible=false;
- renderer.setRenderTarget(this.target);renderer.render(scene,this.rear);renderer.setRenderTarget(null);
- this.groundGuides.visible=false;player.visible=false;
- renderer.render(scene,this.driver);player.visible=true;
- // Orthographic cabin overlays the windshield in a second depth-separated pass.
- // No scaling tricks on the outer world or rear feed; both have real cameras.
- this.cabin.environment=scene.environment;this.cabin.environmentIntensity=.74;
- let old=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(this.cabin,this.cabinCam);renderer.autoClear=old;
+ const oldTarget=renderer.getRenderTarget(),oldClear=renderer.autoClear;
+ const body=player.visible,tow=trailer?.visible,markerOn=marker.visible,predOn=pred.visible;
+ try{
+  // The body is behind the rear lens. Its conservative bounding sphere
+  // would otherwise keep the entire high-detail player mesh in the pass.
+  this.groundGuides.visible=(as.gear??s.gear)!=='D';marker.visible=false;pred.visible=false;
+  player.visible=false;
+  if(trailer)trailer.visible=false;
+  renderer.setRenderTarget(this.target);renderer.render(scene,this.rear);
+  renderer.setRenderTarget(oldTarget);this.groundGuides.visible=false;
+  if(trailer)trailer.visible=tow;
+  renderer.render(scene,this.driver);
+  this.cabin.environment=scene.environment;this.cabin.environmentIntensity=.74;
+  renderer.autoClear=false;renderer.clearDepth();renderer.render(this.cabin,this.cabinCam);
+ }finally{
+  if(renderer.getRenderTarget()!==oldTarget)renderer.setRenderTarget(oldTarget);
+  renderer.autoClear=oldClear;this.groundGuides.visible=false;
+  marker.visible=markerOn;pred.visible=predOn;player.visible=body;
+  if(trailer)trailer.visible=tow;
+ }
  }
 }

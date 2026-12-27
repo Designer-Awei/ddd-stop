@@ -1,10 +1,22 @@
 // Embedded synthetic pronunciations, never a measurement of live speakers.
 import assert from 'node:assert/strict';
 import {pronunciation} from './dist/voice-samples.mjs';
-import {feature} from './dist/voice.mjs';
-import {commandIds,PackVoice} from './dist/command-pack.mjs';
+import {feature,PersonalDecisions,COMMANDS} from './dist/voice.mjs';
+import {commandIds,PackVoice,words} from './dist/command-pack.mjs';
 import {defaults,powerFromRms,VoiceMotion} from './dist/voice-drive.mjs';
 
+assert.deepEqual(words.zh.slice(1),['左','右','倒','前进','停']);
+assert.deepEqual(COMMANDS.map(c=>c.word),words.zh.slice(1));
+const arbitrate=new PersonalDecisions(),left={id:'left'},right={id:'right'},stop={id:'stop'};
+assert.equal(arbitrate.choose(null,left,true,0),left);
+assert.equal(arbitrate.choose(left,null,true,100),null);
+assert.equal(arbitrate.choose(null,left,true,280),left);
+assert.equal(arbitrate.choose(right,stop,true,380),stop);
+assert.equal(arbitrate.choose(left,null,true,460),null);
+assert.equal(arbitrate.choose(null,null,false,550),null);
+assert.equal(arbitrate.choose(stop,right,true,700),stop);
+arbitrate.reset();
+assert.equal(arbitrate.choose(left,null,true,710),left);
 const silence=new Float32Array(24),gate=.009;
 function classify(lang,clips,padding=1000,gap=0){
  const x=new Float32Array(padding+clips.reduce((n,b)=>n+b.length+gap*16,0)+6000);
@@ -20,7 +32,8 @@ function classify(lang,clips,padding=1000,gap=0){
   if(loud)m.sample(powerFromRms(rms,gate,1),i/16);
   if(hit){
    assert(m.commit(hit.id,hit.time));
-   if(hit.id==='stop')assert.deepEqual([m.direction,m.strength,m.drive(defaults).volume],[0,0,0]);
+   if(hit.id==='stop')assert.deepEqual([m.direction,m.strength,m.drive(defaults,hit.time).volume],[0,0,0]);
+   if(hit.id!=='stop')assert.equal(m.expiresAt,hit.time+1000);
    events.push({...hit,strength:m.strength});
   }
  }
@@ -29,7 +42,7 @@ function classify(lang,clips,padding=1000,gap=0){
  return events;
 }
 const failures=[],stops=[];
-let isolated=0,paired=0;
+let isolated=0,paired=0,renewed=0;
 for(const lang of ['zh','en']){
  const all=Array.from({length:lang==='zh'?6:5},(_,i)=>pronunciation(lang,i));
  for(const [i,pcm] of all.entries()){
@@ -59,11 +72,18 @@ for(const lang of ['zh','en']){
    else failures.push({lang,gap,pad,want,got});
   }
  }
+ // Back-to-back repeats must renew without waiting for speech to end.
+ for(const gap of [0,20,60,120,250])for(const pad of [800,910,1035])for(let i=0;i<4;i++){
+  const want=commandIds[i+1];
+  const events=classify(lang,[clips[i],clips[i]],pad,gap);
+  if(events.length===2&&events.every(e=>e.id===want)&&events[1].time>events[0].time)renewed++;
+  else failures.push({lang,gap,pad,want:'repeat '+want,got:events.map(e=>e.id)});
+ }
  const click=new Float32Array(16000);click[600]=1;
  assert.deepEqual(classify(lang,[click]),[]);
  assert.deepEqual(classify(lang,[new Float32Array(16000)]),[]);
 }
 stops.sort((a,b)=>a-b);
-console.log({isolated,paired,failures:failures.length,stopMs:[stops[0],stops[Math.floor(stops.length/2)],stops.at(-1)]});
+console.log({isolated,paired,renewed,failures:failures.length,stopMs:[stops[0],stops[Math.floor(stops.length/2)],stops.at(-1)]});
 if(failures.length)console.log(failures.slice(0,15));
 assert.equal(failures.length,0);

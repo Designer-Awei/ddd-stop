@@ -204,11 +204,114 @@ def check_layout(browser, url, english):
     page.close()
 
 
+PANEL_SIZES = [(568,320),(667,375),(740,360),(844,390),(800,450),(960,540),
+               (1024,600),(1120,630),(1280,640),(1280,720),(1366,768),(1536,864),
+               (1920,1080),(1920,540),(1024,768),(780,640),(1600,900),(2560,1080),
+               (320,568),(360,640),(375,667),(390,844),(414,896),(768,1024)]
+PANEL_FIT = """sel=>{
+ const result=[],parents=[...document.querySelectorAll(sel)];
+ const W=innerWidth,H=innerHeight;
+ const visible=el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden';
+ if(document.documentElement.scrollHeight>H+1||document.documentElement.scrollWidth>W+1)result.push(['body']);
+ const controls=[];
+ for(const el of parents){
+  if(!visible(el))continue;
+  const dy=el.scrollHeight-el.clientHeight,dx=el.scrollWidth-el.clientWidth;
+  if((dy>1||dx>1)&&el.matches('#modal,.drawer'))result.push([el.id,dx,dy]);
+  for(const b of el.querySelectorAll('button,input,select')){
+   if(!visible(b))continue;
+   const r=b.getBoundingClientRect();if(!r.width||!r.height)continue;
+   const x=r.left+r.width/2,y=r.top+r.height/2;
+   const id=b.id||b.dataset.level||b.dataset.sample||b.dataset.car||b.textContent.trim();
+   if(r.top<-.7||r.left<-.7||r.bottom>H+.7||r.right>W+.7)result.push([id,'clip',Math.round(r.top),Math.round(r.bottom)]);
+   else if(!b.contains(document.elementFromPoint(x,y))&&!b.disabled)result.push([id,'covered']);
+   for(const [prev,t] of controls)if(Math.min(t.right,r.right)-Math.max(t.left,r.left)>3&&
+     Math.min(t.bottom,r.bottom)-Math.max(t.top,r.top)>4)result.push([prev,id,'overlap']);
+   controls.push([id,r]);
+  }
+ }
+ if(!controls.length)result.push(['missing',sel]);
+ return result;
+}"""
+
+
+def check_panels(browser, url, english):
+    page=browser.new_page(viewport={"width":1280,"height":720},has_touch=True,reduced_motion="reduce")
+    errors,failures=[],[]
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.set_default_timeout(25000)
+    page.goto(url,wait_until="load",timeout=60000)
+    page.wait_for_selector("#lessonGo")
+    lang="en" if english else "zh"
+    def tap(key):
+        page.locator("#"+key).tap()
+    if english:
+        tap("lessonLang")
+    checked=0
+    def audit(name, selector="#modal"):
+        nonlocal checked
+        for w,h in PANEL_SIZES:
+            page.set_viewport_size(dict(width=w,height=h))
+            page.evaluate("()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))")
+            issues=page.evaluate(PANEL_FIT,selector)
+            if name=="help" and (w,h) in [(320,568),(568,320)]:
+                for key in page.locator("[data-guide]:visible").all():
+                    key.tap()
+                    assert key.get_attribute("aria-pressed")=="true"
+                    issues.extend(page.evaluate(PANEL_FIT,selector))
+            if name=="settings" and (w,h)==(1280,720):
+                slider=page.locator("#duration")
+                slider.press("ArrowRight")
+                assert slider.input_value()=="1.1"
+                slider.press("ArrowLeft")
+                assert slider.input_value()=="1"
+            if issues:
+                failures.append([name,w,h,issues])
+            checked+=1
+        page.set_viewport_size(dict(width=1280,height=720))
+        page.wait_for_timeout(140)
+    audit("lesson")
+    tap("lessonSkip")
+    audit("lobby","#lobbyUI,.header.lobby-only")
+    tap("voiceSettings")
+    audit("settings","#settingsPanel")
+    tap("settingsDone")
+    tap("trackPicker")
+    page.locator("#stageJump").fill("6")
+    tap("jumpTo")
+    audit("tracks","#trackPanel")
+    tap("trackConfirm")
+    tap("lobbyHelp")
+    audit("help")
+    tap("resume")
+    tap("challenges")
+    audit("profile")
+    tap("challengeBack")
+    tap("voiceSettings")
+    tap("enableSpeech")
+    page.wait_for_selector("#trainVoice")
+    audit("personal")
+    tap("voiceBack")
+    tap("settingsDone")
+    tap("startGame")
+    page.wait_for_function("()=>__parkingStatus().running&&!!__parkingStatus().renderer")
+    tap("pause")
+    audit("pause")
+    tap("pauseTune")
+    audit("mix")
+    tap("mixGo")
+    page.wait_for_function("()=>__parkingStatus().running&&!__parkingStatus().paused")
+    page.close()
+    print(json.dumps(dict(lang=lang,panels=checked,issues=len(failures),sample=failures[:3],errors=errors)),flush=True)
+    return failures,errors
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cpu", type=int, choices=[1, 2, 4, 6], default=1)
     parser.add_argument("--all", action="store_true", help="Visit all seven venue types")
     parser.add_argument("--layout", action="store_true", help="Check 24 sizes, three views and two input methods")
+    parser.add_argument("--panels", action="store_true", help="Check menus, dialogs and controls in 24 viewports")
     parser.add_argument("--english", action="store_true", help="Switch the layout test to English")
     args = parser.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT / "dist")))
@@ -217,12 +320,15 @@ def main():
         with sync_playwright() as pw:
             flags = [
                 "--enable-webgl", "--enable-gpu", "--ignore-gpu-blocklist", "--disable-background-timer-throttling"]
-            if args.layout:
+            if args.layout or args.panels:
                 flags.extend(["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
             browser = pw.chromium.launch(headless=True, args=flags)
             try:
                 url = f"http://127.0.0.1:{server.server_port}/"
-                if args.layout:
+                if args.panels:
+                    failures, errors = check_panels(browser, url, args.english)
+                    assert not failures and not errors
+                elif args.layout:
                     check_layout(browser, url, args.english)
                 else:
                     exercise(browser, url, args)

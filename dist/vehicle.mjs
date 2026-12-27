@@ -47,7 +47,8 @@ function mesh(p,g,m,x=0,y=0,z=0,rx=0,ry=0,rz=0){
 function cube(p,m,x,y,z,w,h,d,r=0){
  const a=min(r,w/2-.0001,h/2-.0001,d/2-.0001);
  if(a<.001)return mesh(p,new T.BoxGeometry(w,h,d),m,x,y,z);
- const g=new T.BoxGeometry(w,h,d,5,5,5),pos=g.attributes.position,nor=g.attributes.normal;
+ const steps=p.userData.parked?3:5;
+  const g=new T.BoxGeometry(w,h,d,steps,steps,steps),pos=g.attributes.position,nor=g.attributes.normal;
  const lim=vec(w/2-a,h/2-a,d/2-a),lo=lim.clone().negate(),point=vec(),n=vec();
  // Parameterise each of the six patches separately so a thin bevel still
  // receives enough samples on a long roof spoiler or a bumper.
@@ -55,7 +56,7 @@ function cube(p,m,x,y,z,w,h,d,r=0){
   point.fromBufferAttribute(pos,i);
   for(const k of ['x','y','z']){
     const t=point[k]/(lim[k]+a);
-    point[k]=Math.sign(t)*(lim[k]+a*max(0,(abs(t)-.2)/.8));
+    point[k]=Math.sign(t)*(lim[k]+a*max(0,(abs(t)*steps-1)/(steps-1)));
   }
   const c=point.clone().clamp(lo,lim);
   n.subVectors(point,c).normalize();c.addScaledVector(n,a);pos.setXYZ(i,c.x,c.y,c.z);nor.setXYZ(i,n.x,n.y,n.z);
@@ -63,16 +64,25 @@ function cube(p,m,x,y,z,w,h,d,r=0){
  return mesh(p,g,m,x,y,z);
 }
 function tube(p,m,points,r,n=max(8,points.length*2),sides=6){
+ if(p.userData.parked){n=min(n,max(4,Math.ceil(n*.5)));sides=r>.014?6:4;}
  const c=points.length===2?new T.LineCurve3(...points.map(a=>vec(...a))):new T.CatmullRomCurve3(points.map(a=>vec(...a)));
  return mesh(p,new T.TubeGeometry(c,points.length===2?1:n,r,sides,false),m);
 }
 function cyl(p,m,x,y,z,r,d,axis='x',n=36){
+ if(p.userData.parked)n=min(n,max(6,Math.ceil(n*.56)));
  return mesh(p,new T.CylinderGeometry(r,r,d,n),m,x,y,z,axis==='z'?PI/2:0,0,axis==='x'?PI/2:0);
 }
 function ring(p,m,x,y,z,r,b,axis='x',n=48){
- return mesh(p,new T.TorusGeometry(r,b,6,n),m,x,y,z,axis==='y'?PI/2:0,axis==='x'?PI/2:0);
+ const parked=p.userData.parked;
+ return mesh(p,new T.TorusGeometry(r,b,parked?4:6,parked?Math.ceil(n*.54):n),m,x,y,z,axis==='y'?PI/2:0,axis==='x'?PI/2:0);
 }
 function patch(p,m,nu,nv,fn,flip=false,skipCell=null){
+ // Background vehicles use the same analytic panels, arches and cut lines.
+ // Keep exact stations for cockpit openings and every panel boundary.
+ if(p.userData.parked&&!skipCell){
+  const coarse=n=>n>=12?Math.ceil(n*.255)*2:n>=5?Math.ceil(n*.65):n;
+  nu=coarse(nu);nv=coarse(nv);
+ }
  const pts=[],idx=[],uv=[];
  for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){
   const u=i/nu,v=j/nv;pts.push(...fn(u,v));uv.push(u,v);
@@ -119,22 +129,23 @@ function weld(root){
  }
  return root;
 }
-function wheelAssembly(style,r,w){
+function wheelAssembly(style,r,w,parked){
  const spin=new T.Group(),hw=w/2,sport=style===1,retro=style===2,truck=style===4;
+ spin.userData.parked=parked;
  const rr=r*(retro?.636:truck?.58:style===0?.704:.76);
  const lip=hw+.007;
  // Outer side faces +X. The entire assembly is mirrored at the other side
  // with a half turn about Y, leaving front steering independent from roll.
  const sections=[[rr-.01,-hw],[r*.862,-hw],[r*.955,-hw+.009],[r*.991,-hw+.023],[r,-hw+.042]];
- for(let i of [-1,0,1]){
+ if(!parked)for(let i of [-1,0,1]){
   const off=i*w*.19;
   sections.push([r,off-.007],[r-.009,off-.004],[r-.009,off+.004],[r,off+.007]);
  }
  sections.push([r,hw-.042],[r*.991,hw-.022],[r*.951,hw-.007],[r*.90,hw+.001],[r*.839,hw+.004],[rr,hw],[rr-.01,hw-.005],[rr-.01,-hw]);
- mesh(spin,new T.LatheGeometry(sections.map(v=>new T.Vector2(...v)),56),rubber,0,0,0,0,0,-PI/2);
+ mesh(spin,new T.LatheGeometry(sections.map(v=>new T.Vector2(...v)),parked?28:56),rubber,0,0,0,0,0,-PI/2);
  ring(spin,sidewall,hw+.003,0,0,r*.88,.0025);
  ring(spin,black,hw+.003,0,0,r*.84,.003);
- for(let k=0;k<48;k++){
+ if(!parked)for(let k=0;k<48;k++){
   const a=TAU*k/48;
   for(const side of pair){
    const f=(u,v)=>{const rad=r*(.997-.038*u*u),ang=a+v*.012+.037*u;
@@ -145,7 +156,7 @@ function wheelAssembly(style,r,w){
  cyl(spin,black,-.012,0,0,rr+.001,w-.05);
  cyl(spin,disc,hw-.039,0,0,rr*.817,.025,'x',48);
  ring(spin,alloy,hw-.027,0,0,rr*.784,.003);
- for(let i=0;i<24;i++){
+ if(!parked)for(let i=0;i<24;i++){
   let a=i*TAU/24;
   cyl(spin,black,hw-.025,rr*.690*cos(a),rr*.690*sin(a),r*.011,.003,'x',6);
   if(sport){
@@ -167,7 +178,7 @@ function wheelAssembly(style,r,w){
   ring(spin,white,hw+.002,0,0,r*.785,.017);
   cyl(spin,white,hw-.004,0,0,rr*.934,.019);
   cyl(spin,chrome,lip+.009,0,0,rr*.54,.024);
-  mesh(spin,new T.SphereGeometry(1,32,14),chrome,lip+.025,0,0).scale.set(.035,rr*.52,rr*.52);
+  mesh(spin,new T.SphereGeometry(1,parked?18:32,parked?8:14),chrome,lip+.025,0,0).scale.set(.035,rr*.52,rr*.52);
  }else if(truck){
   cyl(spin,alloy,hw-.008,0,0,rr*.91,.026);
   cyl(spin,carbon,hw+.004,0,0,rr*.51,.032);
@@ -223,9 +234,9 @@ function wheelAssembly(style,r,w){
  return weld(spin);
 }
 function addWheels(g,style,x,r,zs,width){
- let spinner=wheelAssembly(style,r,width),wheels=[];
+ let spinner=wheelAssembly(style,r,width,g.userData.parked),wheels=[];
  for(const side of pair)for(const z of zs){
-  const hub=new T.Group();hub.position.set(side*x,r,z);g.add(hub);
+  const hub=new T.Group();hub.userData.parked=g.userData.parked;hub.position.set(side*x,r,z);g.add(hub);
   const spin=spinner.clone();hub.add(spin);spin.scale.x=side;
   if(style!==2&&style!==4){
    const caliper=cube(hub,brakes,side*(width/2-.012),.012,-r*.42,.042,r*.415,r*.183,.016);
@@ -422,8 +433,63 @@ function coupeTail(g,{face,skin,bottom},L,axle,r,rim){
  }
 }
 
-export function makeCar(info,style=0){
+// Only the active and showroom models need an open cabin on the three
+// closed-roof cars. The glass, seats and steering wheel are real geometry.
+function passengerInterior(g,{H,W,L,frontFoot,rearFoot,wind,footPt,style,sideGlass}){
+ const high=H-1.18,seatY=.78+.38*high,headY=H-.237,seatZ=style===0?-.257:-.217;
+ const textile=metal(0x293340,.055,.81,{envMapIntensity:.28});
+ const bolsters=metal(0x111c25,.09,.66,{envMapIntensity:.32});
+ const seams=metal(style===0?0x54bdac:style===2?0xc9ac81:0x98afc6,.25,.58);
+ const lining=basic(0x071421);
+ // Seat the window sill and firewall inside the opening to prevent paint
+ // showing through the glass where the door meets the roof.
+ for(const side of pair){
+  for(const across of [true,false]){
+   const lip=u=>across?footPt(side<0?0:1,u*2-1):footPt(u,side);
+   patch(g,lining,30,2,(u,v)=>{
+    const p=lip(u);p[0]*=1-.21*v;p[1]=mix(p[1]+.014,.28,v);
+    p[2]*=1-.048*v;return p;
+   });
+   patch(g,seal,32,2,(u,v)=>{
+    const p=lip(u),q=across?wind(side,u,.045):sideGlass(side,u,.05);
+    p[1]+=.016;return p.map((x,k)=>mix(x,q[k],v));
+   });
+  }
+ }
+ const tailZ=L*rearFoot,frontZ=frontFoot*L;
+ cube(g,lining,0,.29,(tailZ+frontZ)*.5,1.46,.034,frontZ-tailZ);
+ const top=footPt(1,0)[1];
+ patch(g,bolsters,24,7,(a,b)=>{
+  const x=2*a-1,w=wind(1,.042+.916*a,.025);
+  return [mix(.683*x,w[0],b),mix(top+.054+.035*x*x,w[1],b)+.014*sin(b*PI),mix(frontZ-.375,w[2],b)];
+ });
+ cube(g,bolsters,0,top-.024,frontZ-.325,W*1.43,.16,.151,.027);
+ cube(g,seal,.359,top+.046,frontZ-.379,.365,.112,.189,.043);
+ const wheel=new T.Group();g.add(wheel);wheel.position.set(.36,top+.012,frontZ-.543);wheel.rotation.x=.33;
+ ring(wheel,seal,0,0,0,.152,.017,'z',32);cyl(wheel,bolsters,0,0,0,.061,.058,'z',16);
+ for(const a of [PI+.09,-.09,-PI/2])tube(wheel,bolsters,[[0,0,0],[.15*cos(a),.15*sin(a),0]],.014);
+ cube(wheel,seams,0,.151,0,.011,.027,.034);
+ for(const s of pair){
+  const x=s*W*.406;
+  cube(g,textile,x,seatY,seatZ,.448,.616,.152,.068).rotation.x=-.17;
+  cube(g,bolsters,x,headY,seatZ-.081,.246,.198,.135,.055).rotation.x=-.211;
+  cube(g,seams,x,headY+.012,seatZ-.009,.071,.009,.006);
+  for(const q of pair){
+   cube(g,bolsters,x+q*.179,seatY+.03,seatZ+.055,.107,.491,.157,.046).rotation.x=-.17;
+   tube(g,seams,[[x+q*.131,seatY-.103,seatZ+.119],[x+q*.144,seatY+.144,seatZ+.069],
+    [x+q*.113,seatY+.257,seatZ+.029],[x+q*.087,seatY+.291,seatZ+.012]],.004,10,5);
+  }
+ }
+ if(style!==3){
+  cube(g,textile,0,seatY+.03,tailZ+.57,1.25,.531,.176,.052);
+  for(const s of pair)cube(g,bolsters,s*.351,headY-.096,tailZ+.51,.246,.176,.15,.05);
+ }else cube(g,bolsters,0,.78,tailZ+.49,1.29,.27,.76,.035);
+ cube(g,seal,0,H-.125,frontZ-.76,.215,.056,.027,.014);
+ tube(g,seal,[[0,H-.10,frontZ-.76],[0,H-.035,frontZ-.86]],.009);
+}
+export function makeCar(info,style=0,parked=false){
  const g=new T.Group(),W=info.w/2,L=info.l/2,paint=enamel(info.color);
+ g.userData.parked=parked;
  const hatch=style===0,sport=style===1,retro=style===2,gt=style===3;
  const [rearFoot,rearTop,frontTop,frontFoot,H,rearAxle,frontAxle,r]=designs[style];
  const roof=hatch?glassEdge:retro?white:gt?carbon:paint;
@@ -449,6 +515,7 @@ export function makeCar(info,style=0){
   return [t*x,y,side*(L-cut(t)-.04*ease((.31-y)/.18)+off)];
  });
  // A crown, a subtle shoulder break and separate stamped quarters over actual wheel openings.
+ const interior=sport||!parked;
  const footWidth=retro?.871:sport?.849:.905;
  const opening=(t,v)=>{
   const k=1-min(1,abs(t)/footWidth)**2;
@@ -463,6 +530,15 @@ export function makeCar(info,style=0){
    const u=j<24?mix(-1,opening(t,0),j/24):j>108?mix(opening(t,1),1,(j-108)/36):opening(t,(j-24)/84);
    return hood(t,u);
   },true,(i,j)=>i>=8&&i<88&&j>=24&&j<108);
+ }else if(interior){
+  // Centre the aperture on the actual A/C pillar footprint. The shared rim
+  // is sampled by integer grid coordinates so it stays watertight.
+  patch(g,paint,64,80,(a,b)=>{
+   const i=a*64-32,j=Math.round(b*80);
+   const x=abs(i),t=Math.sign(i)*(x<=26?footWidth*x/26:mix(footWidth,1,(x-26)/6));
+   const u=j<10?mix(-1,opening(t,0),j/10):j>58?mix(opening(t,1),1,(j-58)/22):opening(t,(j-10)/48);
+   return hood(t,u);
+  },true,(i,j)=>i>=6&&i<58&&j>=10&&j<58);
  }else patch(g,paint,56,68,(a,b)=>hood(a*2-1,b*2-1),true);
  for(const s of pair){
   patch(g,paint,60,sport?34:24,(a,b)=>{const t=2*a-1,y=mix(bottom(s),crown(t,s),b);return face(s,t,y);},s<0);
@@ -568,12 +644,14 @@ export function makeCar(info,style=0){
  };
  // Dark inner lining on the far side keeps the cabin shaded. The near
  // pane shows the bucket seats and binnacle beneath the sky reflection.
- const tint=sport?metal(0x1b344e,.56,.105,{envMapIntensity:1.32,side:T.FrontSide,transparent:true,opacity:.67,depthWrite:false}):glass;
- const lining=sport?new T.MeshBasicMaterial({color:0x07111c,side:T.BackSide}):null;
+ const tint=interior?metal(sport?0x1b344e:0x254461,sport?.56:.45,.103,{
+  envMapIntensity:sport?1.32:1.19,side:T.FrontSide,transparent:true,opacity:sport?.67:.485,depthWrite:false
+ }):glass;
+ const lining=interior?new T.MeshBasicMaterial({color:0x07111c,side:T.BackSide}):null;
  const framed=(surface,u0,u1,v0,v1,flip)=>{
-  patch(g,lining,40,18,surface,flip);
+  patch(g,lining,sport?40:24,sport?18:10,surface,flip);
   for(const [l,r,t,b] of [[0,1,0,v0],[0,1,v1,1],[0,u0,v0,v1],[u1,1,v0,v1]]){
-   patch(g,glassEdge,l===0&&r===1?42:4,l===0&&r===1?4:18,
+   patch(g,glassEdge,l===0&&r===1?(sport?42:25):(sport?4:3),l===0&&r===1?(sport?4:3):(sport?18:14),
     (u,v)=>surface(mix(l,r,u),mix(t,b,v)),flip);
   }
  };
@@ -630,12 +708,13 @@ export function makeCar(info,style=0){
    cube(g,thread,x,1.064,-.282,.087,.010,.010,.004);
   }
  }
+ if(!sport&&interior)passengerInterior(g,{H,W,L,frontFoot,rearFoot,wind,footPt,style,sideGlass});
  const mirrorGlass=sport?metal(0x8ba8c2,.86,.103,{envMapIntensity:1.48}):silver;
  for(const s of pair){
   const rimMat=retro?chrome:glassEdge;
-  if(sport&&s>0)framed((u,v)=>wind(s,u,v),.046,.954,.065,.928,s<0);
+  if(interior&&(!sport||s>0))framed((u,v)=>wind(s,u,v),.046,.954,.065,.928,s<0);
   else patch(g,glassEdge,sport?52:32,16,(u,v)=>wind(s,u,v),s<0);
-  patch(g,sport&&s>0?tint:glass,sport?52:32,sport?28:16,(u,v)=>wind(s,.045+.91*u,.063+.867*v,.0045),s<0);
+  patch(g,interior&&(!sport||s>0)?tint:glass,sport?52:32,sport?28:16,(u,v)=>wind(s,.045+.91*u,.063+.867*v,.0045),s<0);
   for(const f of [0,1])line(g,rimMat,u=>wind(s,u,f,.004),retro?.014:.009);
   if(s>0){
    for(const off of [.188,.563]){
@@ -648,7 +727,7 @@ export function makeCar(info,style=0){
   }
   const B=hatch?.461:retro?.45:.283;
   const cEnd=hatch?.095:retro?.082:sport?.207:.126;
-  if(sport)framed((u,v)=>sideGlass(s,u,v),cEnd+.006,.955,.067,.887,s>0);
+  if(interior)framed((u,v)=>sideGlass(s,u,v),cEnd+.006,.955,.067,.887,s>0);
   else patch(g,glassEdge,44,16,(u,v)=>sideGlass(s,u,v),s>0);
   const borders=sport?[[cEnd,.961]]:[[cEnd,B-.020],[B+.021,.958]];
   for(const [l,h] of borders)patch(g,tint,sport?42:18,sport?22:13,(u,v)=>{
