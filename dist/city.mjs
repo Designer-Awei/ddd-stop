@@ -93,6 +93,9 @@ function glazing(L,k){
   const r=stream(L.scenery+991*k),dark=n?'#0a1a32':dusk?'#513c52':'#32506a';
   const trims=n?['#233552','#485168','#1e3650','#303c54']:dusk?['#7c6972','#e7bc99','#735665','#b57864']:['#526d8a','#d5d1c1','#456179','#bd9783'];
   g.fillStyle=trims[k];g.fillRect(0,0,w,h);
+  // A reflected skyline spans many panes. Wrap the profile so adjacent bays
+  // see the same horizon at either end of the tile.
+  const recess=stream(1701+k+L.scenery),skyline=Array.from({length:8},()=>.13+recess()*.45);
   for(let y=0;y<h;y+=32){
    const floor=r(),on=n?(floor<.35?.065:.34):dusk?.17:.016;
    for(let x=0;x<w;x+=32){
@@ -109,7 +112,26 @@ function glazing(L,k){
     pane.addColorStop(1,'rgba(8,20,39,.35)');
     g.fillStyle=pane;g.fillRect(left,top,dx,dy);
     g.globalAlpha=lit?r()*.51:r()*.22+floor*.16;g.fillStyle=dark;g.fillRect(left,top,dx,dy);
-    g.globalAlpha=.66;
+    const column=x/32,row=y/32;
+    if(!lit){
+     const phase=(column+row*.78)*Math.PI/8;
+     g.globalAlpha=(.5+.5*Math.cos(phase+k))*(n?.045:.22);
+     g.fillStyle=n?'#91d1f4':dusk?'#ffdbb6':'#ddf5ff';g.fillRect(left,top,dx,dy);
+     const shade=skyline[((column+1)>>1)%8]-row/16;
+     g.globalAlpha=Math.max(0,.26-Math.abs(shade)*.75);
+     g.fillStyle='#041b32';g.fillRect(left,top+dy*.15,dx,dy*.85);
+    }
+    if(recess()<(lit?.75:.28)){
+     const low=3+recess()*(dy-3);
+     g.globalAlpha=lit?.51:.24;g.fillStyle=lit?'#655548':dark;
+     for(let i=2;i<low;i+=3)g.fillRect(left,top+i,dx,1);
+     g.fillRect(left,top+low,dx,1.3);
+     if(lit){
+      g.globalAlpha=.47;g.fillRect(left+dx*.28,top,1.45,dy);
+      g.fillRect(left+dx*.62,top+dy*.69,dx*.28,dy*.31);
+     }
+    }
+    g.fillStyle=dark;g.globalAlpha=.66;
     if(lit&&r()<.64)g.fillRect(left,top+dy*(.38+r()*.46),dx,dy*.28);
     if(k===1||k===3)g.fillRect(x+15,top,2,dy);
     g.globalAlpha=n?.37:.57;g.fillRect(x,y+30-sill,32,k===1?6:2);
@@ -143,6 +165,16 @@ function layer(root,map,name){
   if(map)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.setIndex(ids);g.computeBoundingSphere();
   const mesh=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,map:map||null,side:map?T.FrontSide:T.DoubleSide}));
+  // Keep a trace of the distant windows. At full fog an entire tower used
+  // to become a solid rectangle against the separately rendered sky.
+  mesh.material.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
+   #ifdef USE_FOG
+    float haze = .69 * smoothstep(fogNear,fogFar,vFogDepth)
+               + .21 * smoothstep(fogFar*.94,fogFar*1.96,vFogDepth);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb,fogColor,haze);
+   #endif`);
+  };
   mesh.name=name;root.add(mesh);
  }
  return {poly,finish};
@@ -215,7 +247,18 @@ function blocks(root,plan,P,L){
    w*=.81;d*=.79;
   }
   facade(floors);
-  if(band===3)return;
+  if(band===3){
+   if(seed%3!==1){
+    const h=1.6+seed%4;
+    box(x,z,w*.56,d*.44,y,h,P.dark);
+    box(x,z,w*.56+.36,d*.44+.36,y+h,.19,n?accent:P.rim);
+    if(seed%2===0){
+     box(x,z,.32,.32,y+h,4.25,P.dark);
+     box(x,z,.5,.5,y+h+4.25,.4,aviation);
+    }
+   }
+   return;
+  }
   const roof=outline(x,z,w-.64,d-.64,cut()*.88);
   flat.poly(roof.map(([u,v])=>[u,y+.03,v]),P.roof,.77);
   // Stairwells, vents, louvers and a rooftop plant, all seated on the roof.
@@ -223,6 +266,13 @@ function blocks(root,plan,P,L){
   solid(outline(x,z,w*.49,d*.44,cut()*.3),y+.02,y+h,P.dark);
   solid(outline(x,z,w*.49+.3,d*.44+.3,cut()*.3),y+h-.2,y+h+.17,landmark?accent:P.rim);
   if(near){
+   // Low perimeter coping, plant grilles and conduits visible from above.
+   for(const s of [-1,1]){
+    box(x,z+s*(d*.5-.32),w-2*cut()-.35,.23,y+.035,.39,P.rim);
+    box(x+s*(w*.5-.32),z,.23,d-2*cut()-.35,y+.035,.39,P.rim);
+    for(let j=0;j<4;j++)box(x,z+s*(d*.22+.025),w*.45,.077,y+h*(.22+.138*j),.09,P.rim);
+    for(let j=0;j<2;j++)box(x+s*(w*.28+.33*j),z,.135,d*.69,y+.048,.16,P.rim);
+   }
    for(const s of [-1,1])for(let t=-1;t<=1;t++){
     const u=x+t*w*.132,v=z+s*d*.339;
     box(u,v,1.17,1.17,y+.03,.73,P.rim);

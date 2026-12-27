@@ -1,5 +1,6 @@
 import {surface,carPose,roadGrade,roadEnd} from './road.mjs';
-import {buildArchitecture,setCutaway} from './buildings.mjs';
+import {finish as scanned,metricUV} from './materials.mjs';
+import {buildBarrier,buildArchitecture,setCutaway} from './buildings.mjs';
 import {tr} from './i18n.mjs';
 import * as THREE from './vendor/three.module.min.js';
 import {stageAt,compactLabel} from './courses.mjs';
@@ -292,8 +293,21 @@ export class ParkingRender{
    this.scene.fog.near=13;this.scene.fog.far=ramp?142:135+level.floor*2.15;
   }
   let {tex,bump}=roadTextures(level.theme??0);tex.userData.persistent=true;bump.userData.persistent=true;
- let f=mat(level.theme===1?0x6b788c:0x83898f,.06,level.theme===1?.59:.87,{map:tex,bumpMap:bump,bumpScale:.019});if(!ramp)box(this.parking,w+.5,.18,road+3,f,0,-.11,road/2+1,0,false);photoscannedRoad().then(({albedo,height})=>{if(this.levelIndex!==s.levelIndex||this.lastCar!==s.carIndex)return;f.map=albedo;f.bumpMap=height;f.bumpScale=.031;f.color.setHex(garage?0xa0b5c1:level.theme===1?0x7d8fc4:level.theme===2?0xe9c1ab:0xf4f5ff);f.needsUpdate=true;this.viewDirty=true;}).catch(()=>{});
- let frame=mat(T.frame,.25,.60),base=mat(T.base,.04,.79),linewhite=mat(T.white,0,.78),yellow=mat(T.accent,.04,.67),redline=mat(0xe44e43,.03,.68),wall=mat(T.wall,.06,.77),black=mat(T.trim,.22,.66);
+ const f=garage?scanned('form',0x91a6ac):mat(level.theme===1?0x6b788c:0x83898f,.06,level.theme===1?.59:.87,{map:tex,bumpMap:bump,bumpScale:.019});
+ if(!ramp){
+  const slab=box(this.parking,w+.5,.18,road+3,f,0,-.11,road/2+1,0,false);
+  if(garage){
+   f.bumpScale=.009;f.roughness=.44;f.metalness=.115;
+   metricUV(slab.geometry,f);
+  }
+ }
+ if(!garage)photoscannedRoad().then(({albedo,height})=>{
+  if(this.levelIndex!==s.levelIndex||this.lastCar!==s.carIndex)return;
+  f.map=albedo;f.bumpMap=height;f.bumpScale=.031;
+  f.color.setHex(level.theme===1?0x7d8fc4:level.theme===2?0xe9c1ab:0xf4f5ff);
+  f.needsUpdate=true;this.viewDirty=true;
+ }).catch(()=>{});
+ let frame=mat(T.frame,.25,.60),base=mat(T.base,.04,.79),linewhite=mat(T.white,0,.78),yellow=mat(T.accent,.04,.67),redline=mat(0xe44e43,.03,.68),wall=scanned("form",T.wall),black=mat(T.trim,.22,.66);
  if(['coast','night','port'].includes(level.scene)){
    let decor=new THREE.Group();this.parking.add(decor);streetscape(decor,s,T,road);roadDecals(this.parking,s,road);
   }
@@ -301,7 +315,7 @@ export class ParkingRender{
   if(garage){wall.color.setHex(0x9baab4);yellow.color.setHex(level.accent);frame.color.setHex(0x313b46);}
   if(alley){wall.color.setHex(0xb3ab94);frame.color.setHex(0x53595e);}
   // Dock structure and wall face, low side barriers avoid hiding the vehicle.
- for(let i=0;i<9;i++){let ww=(w+.5)/9;let p=box(this.parking,ww-.025,2.18,.48,wall,-(w+.5)/2+ww*(i+.5),1.09,-.24);this.wallPanels.push(p);}box(this.parking,w+.61,.15,.65,frame,0,2.13,-.25);box(this.parking,w,.27,.13,black,0,.15,.035);box(this.parking,w,.065,.10,yellow,0,.64,.072);for(let i=-3;i<=3;i++){let x=i*(w/7);box(this.parking,.035,1.52,.027,frame,x,1.25,.025,0,false);}if(!ramp&&!alley&&level.scene!=='roof')for(let side of [-1,1]){box(this.parking,.20,side>0?.16:.52,road,frame,side*(level.side+.12),side>0?.08:.26,road/2);box(this.parking,.27,.07,road,mat(T.wall,.12,.62),side*(level.side+.12),side>0?.19:.55,road/2);for(let z of (side>0?[]:[0.7,road*.47,road-.8])){box(this.parking,.40,.82,.40,base,side*(level.side-.04),.41,z);box(this.parking,.44,.10,.44,yellow,side*(level.side-.04),.88,z);} }
+ for(let i=0;i<9;i++){let ww=(w+.5)/9;let p=box(this.parking,ww-.025,2.18,.48,wall,-(w+.5)/2+ww*(i+.5),1.09,-.24);metricUV(p.geometry,wall,p.position.x,0,0);this.wallPanels.push(p);}box(this.parking,w+.61,.15,.65,frame,0,2.13,-.25);box(this.parking,w,.27,.13,black,0,.15,.035);box(this.parking,w,.065,.10,yellow,0,.64,.072);for(let i=-3;i<=3;i++){let x=i*(w/7);box(this.parking,.035,1.52,.027,frame,x,1.25,.025,0,false);}if(!ramp&&!alley&&level.scene!=='roof')for(let side of [-1,1]){box(this.parking,.20,side>0?.16:.52,road,frame,side*(level.side+.12),side>0?.08:.26,road/2);box(this.parking,.27,.07,road,mat(T.wall,.12,.62),side*(level.side+.12),side>0?.19:.55,road/2);for(let z of (side>0?[]:[0.7,road*.47,road-.8])){box(this.parking,.40,.82,.40,base,side*(level.side-.04),.41,z);box(this.parking,.44,.10,.44,yellow,side*(level.side-.04),.88,z);} }
  let signW=truck?3.9:w<7?2.35:3.2;box(this.parking,signW+.12,.71,.12,frame,0,1.57,.075);sign(this.parking,`P-${compactLabel(s.levelIndex,7)}`,tr(level.venue),signW,.65,0,1.57,.144,0,s.level.theme===1?'#27347c':'#163449','#fff2ce');
  if(w>7)for(let x of [-w*.36,w*.36]){box(this.parking,1.3,.68,.06,black,x,1.43,.056);for(let i=0;i<5;i++){let sl=box(this.parking,.16,.42,.025,i%2?black:yellow,x-.48+i*.24,1.43,.099);sl.rotation.z=-.36;}box(this.parking,1.28,.07,.1,mat(0xc2f3b2,0,.4,{emissive:0xc0e6ad,emissiveIntensity:.45}),x,.97,.09);}
  // Sensor light panels on the wall, visibly changing with distance.
@@ -312,19 +326,31 @@ export class ParkingRender{
  // Ground direction labels, centre arrows and parking bay numbers.
  if(!ramp){let groundTex=textureText('R','SLOW', 'transparent','#f3eee0',256,128);let ground=shape(this.parking,new THREE.PlaneGeometry(1.0,.52),new THREE.MeshBasicMaterial({map:groundTex,transparent:true,depthWrite:false}),0,.024,road-2.1,-Math.PI/2,0,0,false);line(this.parking,[0,road-3],[0,road-4.1],.15,linewhite,.031);line(this.parking,[-.33,road-3.65],[0,road-4.1],.13,linewhite,.032);line(this.parking,[.33,road-3.65],[0,road-4.1],.13,linewhite,.032);
  }
- for(let o of level.obstacles){if(o.pillar)continue;let object;if(o.barrier){object=new THREE.Group();box(object,o.w,.75,o.l,mat(0x7a8c80,.02,.78),0,.375,0);box(object,o.w+.05,.11,o.l,black,0,.78,0);for(let z=-o.l/2+.4;z<o.l/2;z+=.8)box(object,o.w*.8,.035,.24,yellow,0,.841,z);}else object=makeCar({w:o.w,l:o.l,color:o.color},o.model);if(!o.barrier)seatOnRoad(object,o.w,o.l);object.position.set(o.x,0,o.z);object.rotation.y=o.h;this.parking.add(object);}
+ for(let o of level.obstacles){if(o.pillar)continue;let object;if(o.barrier)object=buildBarrier(o,level);else object=makeCar({w:o.w,l:o.l,color:o.color},o.model);if(!o.barrier)seatOnRoad(object,o.w,o.l);object.position.set(o.x,0,o.z);object.rotation.y=o.h;this.parking.add(object);}
  // Concrete seams, floor drains and safety painted edge areas.
  if(!ramp&&!alley){for(let side of [-1,1])for(let z of [3.6,road-2.5]){let x=side*(level.side-.95);box(this.parking,.55,.025,.88,black,x,.027,z,0,false);for(let j=0;j<7;j++)box(this.parking,.48,.018,.045,steel,x,.047,z-.36+j*.12,0,false);}
  for(let side of [-1,1])for(let z=1.2;z<road-1;z+=2.0)line(this.parking,[side*(level.side-.55),z],[side*(level.side-.55),z+.8],.07,yellow,.019);
  // Safety bollards, cones and small architectural decals outside the playable lane.
- for(let side of [-1,1])for(let z of [1.2,road-1.0]){let cone=new THREE.Group();let x=side*(level.side-.51);box(cone,.34,.055,.34,black,0,.026,0);cyl(cone,.047,.16,.48,mat(0xb96732,0,.62),0,.27,0);cyl(cone,.09,.115,.09,linewhite,0,.25,0);cone.position.set(x,0,z);this.parking.add(cone);}
+ for(const side of [-1,1])for(const z of [1.2,road-1.0]){
+   const cone=new THREE.Group(),x=side*(level.side-.51);
+   const orange=mat(0xf5631d,0,.46),tape=mat(0xfff8df,.25,.28);
+   box(cone,.376,.055,.376,black,0,.026,0);
+   cyl(cone,.149,.173,.06,black,0,.067,0);
+   cyl(cone,.041,.147,.452,orange,0,.31,0);
+   for(const y of [.235,.396]){
+    const r=.15-.2345*(y-.084);
+    cyl(cone,r-.0082,r+.0082,.07,tape,0,y,0);
+   }
+   cyl(cone,.029,.029,.008,black,0,.537,0);
+   cone.position.set(x,0,z);this.parking.add(cone);
+  }
  }
  // Bake stationary scene geometry into a few shared-material draw batches;
  // wall panels and LEDs stay individually addressable for collisions/proximity.
  const keep=[...this.wallPanels,...this.signal.map(v=>v.mesh)];keep.forEach(o=>o.removeFromParent());this.sceneryBatches=batchScenery(this.parking);keep.forEach(o=>this.parking.add(o));
  if(this.parts.district)this.parking.add(this.parts.district);
  for(const g of this.parts.cutaways)this.parking.add(g);
-  for(const {g} of this.parts.decks)this.parking.add(g);
+  if(this.parts.decks)this.parking.add(this.parts.decks);
   if(garage)for(let z of [3.25,9.2]){
    const spot=new THREE.SpotLight(0xe1f6ff,24,10,1.14,.6,1.75);
    spot.position.set(-1.7,3.17,z);spot.target.position.set(0,0,z+.3);this.parking.add(spot,spot.target);

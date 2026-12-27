@@ -9,7 +9,7 @@ import re
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / 'dist'
-NAME = '倒倒倒停-V11'
+NAME = '倒倒倒停-V12'
 LIMIT = 10_000_000
 
 def source(path):
@@ -90,7 +90,7 @@ import('parking/main.mjs').catch(err=>{
         raise ValueError('Game must be smaller than 10,000,000 bytes')
     target=ROOT/(NAME+'.html')
     target.write_bytes(data)
-    note="""《倒倒倒！停！》 V11
+    note="""《倒倒倒！停！》 V12
 请先解压，再双击同目录的 HTML，用新版 Chrome 或 Edge 打开。游戏资源均已内置。
 首次进入可试听口令或直接用触控。默认中文，点 English 可切换界面和内置口令。
 中文口令为「往左、往右、倒、前进、停」，「挺」也能刹车。英文为 left、right、back、forward、stop。无需先录制声音。
@@ -127,7 +127,7 @@ Stop close to the wall in reverse for 1.3 seconds.
         raise ValueError('Download exceeds the size limit')
     info={'dist':size,'files':len(runtime),'standalone':len(data),'archive':archive.stat().st_size,'unpacked':extracted,'limitExclusive':LIMIT,
           'sha256':{p.name:sha256(p.read_bytes()).hexdigest() for p in (target,archive)}}
-    (ROOT/'docs'/'release-v11.json').write_text(json.dumps(info,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    (ROOT/'docs'/'release-v12.json').write_text(json.dumps(info,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(json.dumps(info,ensure_ascii=False,indent=2))
 
 if __name__=='__main__':

@@ -62,6 +62,49 @@ function kit(level){
  return {box,pipe,place,plate,sign,pool,rng,once,matter,luminous,finish};
 }
 
+// Collision extents stay at w × l. The foot reaches that rectangle,
+// while the sloping shoulder, recesses and reflectors sit inside it.
+export function buildBarrier(o,L){
+ const {place,box,finish,matter,pool,plate}=kit(L),p=new T.Group();
+ const a=o.w/2,b=o.l/2,cap=a*.62;
+ const outline=[[-a,.05],[-a,.22],[-a*.91,.27],[-cap,.445],[-cap,.778],
+  [-cap+.026,.81],[cap-.026,.81],[cap,.778],[cap,.445],[a*.91,.27],[a,.22],[a,.05]];
+ const g=new T.ExtrudeGeometry(new T.Shape(outline.map(([x,y])=>new T.Vector2(x,y))),
+  {depth:o.l-.056,bevelEnabled:false,steps:1});
+ const concrete=finish('form',0xfff9e3),{normal,position,uv}=g.attributes;
+ for(let i=0;i<position.count;i++){
+  uv.setXY(i,(Math.abs(normal.getZ(i))>.7?position.getX(i):position.getZ(i))/2.3,
+   (Math.abs(normal.getY(i))>.9?position.getX(i):position.getY(i))/2.3);
+ }
+ place(p,g,concrete,0,0,-b+.028,0,true);
+ const rubber=matter(0x1b232a,.84),steel=finish('zinc',0x85929a);
+ const amber=matter(0xf7b123,.38),ivory=matter(0xfff6d6,.39);
+ const stripe=canvasMap(256,128,(g,w,h)=>{
+  g.fillStyle='#19202a';g.fillRect(0,0,w,h);
+  g.fillStyle='#ffb31e';
+  for(let x=-128;x<=w+128;x+=128){
+   g.beginPath();g.moveTo(x,h);g.lineTo(x+64,h);g.lineTo(x+128,0);g.lineTo(x+64,0);g.fill();
+  }
+  g.fillStyle='#fff6cc';for(const y of [4,h-8])g.fillRect(0,y,w,4);
+ });
+ stripe.wrapS=T.RepeatWrapping;stripe.repeat.x=Math.max(1,Math.round((o.l-.14)/.52));
+ const warning=new T.MeshStandardMaterial({map:stripe,roughness:.6});
+ box(p,rubber,o.w,.074,o.l,0,.046,0);
+ for(const d of [-1,1]){
+  box(p,rubber,.026,.264,o.l-.106,d*(cap+.013),.62,0);
+  plate(p,warning,o.l-.124,.231,d*(cap+.027),.62,0,d*PI/2);
+  box(p,rubber,cap*1.75,.287,.025,0,.61,d*(b-.015));
+  for(const y of [.54,.677])box(p,y>.6?amber:ivory,cap*1.47,.083,.018,0,y,d*(b-.009));
+  for(const q of [-1,1]){
+   const z=q*(b-.092);
+   box(p,steel,.062,.013,.08,d*(a-.033),.225,z);
+   place(p,new T.CylinderGeometry(.018,.018,.014,6),rubber,d*(a-.033),.238,z);
+  }
+ }
+ pool(p,0,0,o.w+.86,o.l+.82,'#09111c',.83,.032);
+ return p;
+}
+
 function parkingGarage(p,L,K){
  const {box,pipe,sign,pool,rng,luminous,matter}=K;
  const top=3.82,side=L.side,accent=L.accent,code='B'+Math.abs(L.floor);
@@ -88,8 +131,14 @@ function parkingGarage(p,L,K){
    box(p,accent,.61,1.1,.61,x,.73,z);
    box(p,steel,.67,.15,.67,x,.15,z);
   }
+  for(let j=0;j<5;j++){
+   const x=signX*(side-.29),z=1.85+j*L.spacing;
+   box(overhead,steel,.88,.07,.066,x,top-.774,z);
+   for(const d of [-1,1])box(overhead,steel,.033,.37,.037,x+d*.39,top-.573,z);
+  }
   for(let i=0;i<3;i++){
    const x=signX*(side-.52+i*.23);
+   for(const z of [-1.78,21.65])pipe(overhead,steel,[x,top-.65,z-.13],[x,top-.65,z+.13],i?.071:.126);
    pipe(overhead,[0xa34233,0x607681,0x607681][i],[x,top-.65,-5],[x,top-.65,23],i?.047:.091);
   }
  }
@@ -106,35 +155,93 @@ function parkingGarage(p,L,K){
   }
   pool(p,x,z,2.55,2.55,'#071019',.89);
  }
- box(p,0x6f7c87,side*2+16,top,.28,0,top/2,-2);
- box(p,accent,side*2+16,.86,.24,0,1.39,-1.83);
- box(p,0x73818a,side*2+16,top,.28,0,top/2,22);
- box(p,accent,side*2+16,.86,.24,0,1.39,21.84);
- for(let i=-2;i<=2;i++){
-  const x=i*4.7;
-  sign(p,code,'PARKING',1.98,.96,x,1.59,-1.68,0,zone,'#172c39');
-  sign(p,'EXIT  →',null,2.7,.66,x,1.65,21.69,PI,'#006a5b');
+ // Service stair at the far end. The door reveal, jambs and recessed
+ // glazing provide depth cues through the windscreen, even with the roof cut.
+ box(p,wall,side*2+16,top,.28,0,top/2,-2);
+ box(p,accent,side*2+16,.63,.24,0,1.24,-1.83);
+ box(p,wall,side*2+16,top,.28,0,top/2,22);
+ box(p,accent,side*2+16,.63,.24,0,1.24,21.84);
+ box(p,rubber,side*2+16,.32,.23,0,.14,21.73);
+ box(p,steel,side*2+16,.052,.19,0,1.65,21.78);
+ const iron=matter(0x435365,.43,.45),panel=K.finish('zinc',0x597d8f);
+ const exitLight=luminous(0x86ffdf,1.55);
+ for(const d of [-1,1]){
+  sign(p,code,'PARKING',1.98,.96,d*5.6,1.59,-1.68,0,zone,'#172c39');
+  for(let k=0;k<3;k++){
+   const x=d*(2.65+3.82*k);
+   box(p,wall,.43,top,.73,x,top/2,21.54);
+   box(p,iron,.47,.36,.75,x,.17,21.54);
+   box(p,accent,.45,.63,.75,x,1.24,21.54);
+   pool(p,x,21.05,2.5,2.35,'#091624',.77,-.032);
+  }
  }
- box(overhead,0x707987,side*2+17,.22,29,0,top+.08,9);
+ const doorX=-.22;
+ box(p,steel,3.85,top,.36,doorX,top/2,21.45);
+ box(p,0x162330,2.36,2.68,.18,doorX,1.34,21.19);
+ box(p,rubber,2.8,.075,.69,doorX,0,21.01);
+ for(const d of [-1,1]){
+  const x=doorX+d*.534;
+  box(p,panel,1.05,2.47,.075,x,1.28,21.072);
+  box(p,0x1d3342,.36,.92,.09,x,1.75,21.027);
+  box(p,matter(0x4e7b82,.19,.43),.29,.84,.08,x,1.75,21.008);
+  box(p,0x485969,.77,.14,.085,x,1.07,21.008);
+  box(p,0xb2c2c5,.71,.045,.064,x,1.10,20.96);
+  box(p,0x96a5ab,1.04,.235,.034,x,.185,21.016);
+  box(p,iron,.135,2.67,.36,doorX+d*1.18,1.34,21.09);
+  for(const h of [.36,1.12,2.37])box(p,0x9cabb4,.04,.105,.036,doorX+d*1.06,h,21.024);
+ }
+ box(p,iron,2.73,.13,.58,doorX,2.69,21.04);
+ box(p,exitLight,2.48,.036,.08,doorX,2.613,20.86);
+ box(p,rubber,1.61,.48,.20,doorX,3,21.12);
+ sign(p,'EXIT   ↗',null,1.49,.37,doorX,3,21.008,PI,'#008263');
+ sign(p,code,'STAIRS',.51,.6,doorX+1.59,1.76,21.247,PI,zone,'#172935');
+ const wash=(x,y,z,w,h,color,alpha)=>pool(p,x,z,w,h,color,alpha,y).rotation.set(0,PI,0);
+ wash(doorX,2.45,20.732,3.98,2.45,'#71f4d3',.21);
+ // Vent banks, a standpipe and the fire cabinet occupy different bays.
+ for(const [x,w] of [[-4.55,2.8],[8.32,2.55],[-8.43,2.2]]){
+  box(p,steel,w,1.78,.29,x,1.52,21.51);
+  box(p,rubber,w-.14,1.61,.11,x,1.52,21.33);
+  for(let k=0;k<12;k++)box(p,iron,w-.18,.056,.15,x,.82+k*.126,21.245).rotation.x=-.42;
+  for(const d of [-1,1])box(p,steel,.032,1.59,.114,x+d*w/6,1.52,21.223);
+ }
+ box(p,0x792d27,1.19,1.57,.42,3.98,1.21,21.39);
+ box(p,0xb73c2b,1.08,1.46,.04,3.98,1.21,21.16);
+ sign(p,'FIRE',null,.69,.25,3.98,1.67,21.13,PI,'#a22519');
+ box(p,0x2a3340,.47,.7,.06,4,1.06,21.13);
+ box(p,0xc64432,.25,.53,.04,4,.99,21.096);
+ for(const x of [5.23,5.66]){
+  pipe(p,0x963128,[x,0,21.3],[x,top,21.3],.105,12);
+  for(const y of [.26,1.65,2.92])pipe(p,steel,[x,y,21.3],[x,y+.08,21.3],.125);
+ }
+ for(const x of [-8.4,-4.6,4.6,8.4]){
+  box(p,iron,2.03,.11,.31,x,2.97,21.55);
+  box(p,white,1.91,.058,.16,x,2.919,21.43);
+  wash(x,2.47,21.12,3.7,2.38,'#b3e4ff',.24);
+ }
+ box(overhead,K.finish('form',0x9caab2),side*2+17,.22,29,0,top+.08,9);
  for(let j=-1;j<5;j++){
   const z=1.85+j*L.spacing;
-  box(overhead,0x7d8994,side*2+15,.42,.59,0,top-.195,z);
+  box(overhead,wall,side*2+15,.42,.59,0,top-.195,z);
   box(overhead,0x505c62,side*2+15,.065,.61,0,top-.398,z);
-  for(const x of [-side-2.6,-2.55,2.55,side+2.6]){
+  for(const x of [-side-2.6,-3.78,3.78,side+2.6]){
+   for(const d of [-1,1])box(overhead,steel,.039,.51,.04,x+d*1.41,top-.25,z+.58);
    box(overhead,rubber,3.4,.10,.28,x,top-.52,z+.58);
+   box(overhead,steel,3.44,.044,.32,x,top-.548,z+.58);
    for(const q of [-.078,.078])box(overhead,white,3.26,.045,.059,x,top-.58,z+.58+q);
    if(Math.abs(x)<side&&z>0&&z<15)pool(p,x,z+.6,5.7,4.75,'#c0e2ec',.23,.008);
   }
  }
  // HVAC ducts, sprinkler pipes and suspended wayfinding signs.
- box(overhead,matter(0x687887,.51,.46),1.27,.36,29,-.53,top-.66,9);
- for(let z=-2;z<=21;z+=1.44)box(overhead,0x354353,1.32,.4,.046,-.53,top-.66,z);
+ box(overhead,K.finish('zinc',0x939eaa),1.18,.31,29,-1.78,top-.64,9);
+ for(let z=-2;z<=21;z+=1.44)box(overhead,0x354353,1.23,.35,.046,-1.78,top-.64,z);
  for(let j=0;j<3;j++)pipe(overhead,j===0?0x952923:steel,[1.56+j*.20,top-.64,-4],[1.56+j*.20,top-.64,23],.066,10);
  for(const z of [1.14,11.80,18]){
-  box(overhead,steel,3.75,.51,.17,0,2.62,z);
-  sign(overhead,code+'   /   EXIT  →',null,3.62,.43,0,2.62,z+.091);
-  sign(overhead,'P    ←   '+code,null,3.62,.43,0,2.62,z-.091,PI);
-  box(overhead,amber,3.65,.035,.21,0,2.34,z);
+  const x=z===18?3.22:0;
+  for(const d of [-1,1])box(overhead,steel,.045,.956,.044,x+d*1.33,top-.478,z);
+  box(overhead,steel,3.75,.51,.17,x,2.62,z);
+  sign(overhead,code+'   /   EXIT  →',null,3.62,.43,x,2.62,z+.091);
+  sign(overhead,z===18?'P     /     '+code:'P    ←   '+code,null,3.62,.43,x,2.62,z-.091,PI);
+  box(overhead,amber,3.65,.035,.21,x,2.34,z);
  }
  return overhead;
 }
@@ -278,7 +385,7 @@ function spiral(staticGroup,L,K,deck){
  const led=luminous(0xffd464,1.47),mint=luminous(0x51ebcf,1.55);
  const cavity=K.finish('form',0xb3bdc6);cavity.side=T.DoubleSide;
  const weather=wear(L);
- const decks=[],{span,stations,posts:helixFrameCount}=helixFrame(L),{street}=districtPlan(L);
+ const deckRoot=new T.Group(),{span,stations,posts:helixFrameCount}=helixFrame(L),{street}=districtPlan(L);
  const dir=Math.sign(r.k);
  // A foundation, a lift tower and horizontal floor plates. There is no
  // second wrapping road underneath the tangent or floating in the light well.
@@ -404,7 +511,7 @@ function spiral(staticGroup,L,K,deck){
  const len=span/9,cutoff=r.end;
  for(let j=0;j*len<cutoff;j++){
   const start=j*len,end=Math.min(cutoff,start+len);
-  const g=new T.Group();decks.push({g,start,end});
+  const g=new T.Group();deckRoot.add(g);
   strip(g,L,deck,start,end,-s-.22,s+.22,-.009);
   strip(g,L,weather,start,end,-s,s,.001);
   // A longitudinal box girder is centred under the surface.
@@ -485,16 +592,17 @@ function spiral(staticGroup,L,K,deck){
    }
   }
   if(end===cutoff)g.add(stop);
-  batchScenery(g);
+  g.traverse(mesh=>{if(mesh.isMesh)mesh.userData.deckStart=start;});
  }
- return decks;
+ batchScenery(deckRoot);
+ return deckRoot;
 }
 export function buildArchitecture(p,L,roadMaterial){
- const K=kit(L),cutaways=[],decks=[];
+ const K=kit(L),cutaways=[];
  if(L.scene==='basement')cutaways.push(parkingGarage(p,L,K));
  if(L.scene==='alley')singleLane(p,L,K);
  if(L.scene==='roof')rooftop(p,L,K);
- if(L.ramp)decks.push(...spiral(p,L,K,roadMaterial));
+ const decks=L.ramp?spiral(p,L,K,roadMaterial):null;
  for(const g of cutaways)batchScenery(g);
  const district=L.ramp||L.scene==='roof'?buildDistrict(L):null;
  return {cutaways,decks,district};
@@ -503,8 +611,12 @@ export function setCutaway(parts,L,z,chase){
  if(!parts)return;
  for(const g of parts.cutaways)g.visible=!chase;
  if(!L.ramp)return;
- const span=TAU*L.ramp.radius;
- for(const {g,start,end} of parts.decks){
-  g.visible=!chase||start<z+span*.54;
+ const cutoff=chase?z+TAU*L.ramp.radius*.54:Infinity;
+ for(const mesh of parts.decks.children){
+  const ranges=mesh.userData.ranges;
+  let i=ranges.length-1;
+  while(i>=0&&ranges[i].start>=cutoff)i--;
+  mesh.visible=i>=0;
+  mesh.geometry.setDrawRange(0,i<0?0:ranges[i].count);
  }
 }

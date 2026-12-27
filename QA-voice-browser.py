@@ -216,7 +216,7 @@ def main():
     server=ThreadingHTTPServer(("127.0.0.1",0),partial(Handler,directory=str(ROOT/"dist")))
     threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
-        target=(ROOT/"倒倒倒停-V11.html").as_uri() if args.file else f"http://127.0.0.1:{server.server_port}/"
+        target=(ROOT/"倒倒倒停-V12.html").as_uri() if args.file else f"http://127.0.0.1:{server.server_port}/"
         with sync_playwright() as pw:
             b=pw.chromium.launch(headless=True,args=["--enable-gpu","--enable-webgl"])
             w,h=(390,844) if args.mobile else (1000,600)

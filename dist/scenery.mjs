@@ -114,33 +114,54 @@ export function batchScenery(root){
  root.traverse(o=>{
   if(!o.isMesh||Array.isArray(o.material))return;
   const m=o.material,g=o.geometry;
-  const key=[m.type,m.map?.uuid,m.bumpMap?.uuid,m.color?.getHexString(),m.metalness,m.roughness,
-   m.emissive?.getHexString(),m.emissiveIntensity,m.envMapIntensity,m.toneMapped,m.side,m.transparent,
-   m.opacity,m.alphaTest,m.depthWrite,m.polygonOffset,m.vertexColors,o.castShadow,o.receiveShadow,o.renderOrder].join('|');
+  // Only static, untextured surfaces with the same lighting model can share
+  // a tint batch. Keep HDR lights, body clearcoat, decals and live maps separate.
+  const tintable=(m.type==='MeshStandardMaterial'||m.type==='MeshBasicMaterial')&&
+   !m.vertexColors&&!m.transparent&&!m.map&&!m.bumpMap&&!m.normalMap&&!m.roughnessMap&&
+   !m.metalnessMap&&!m.emissiveMap&&!m.envMap&&!m.alphaMap&&m.onBeforeCompile===T.Material.prototype.onBeforeCompile&&
+   m.color.r<=1&&m.color.g<=1&&m.color.b<=1;
+  const key=[m.type,m.map?.uuid,m.bumpMap?.uuid,m.bumpScale,m.normalMap?.uuid,m.emissiveMap?.uuid,
+   tintable?'tint':m.color?.toArray(),m.metalness,m.roughness,m.clearcoat,m.clearcoatRoughness,
+   m.emissive?.toArray(),m.emissiveIntensity,m.envMapIntensity,m.toneMapped,m.side,m.transparent,
+   m.opacity,m.alphaTest,m.depthWrite,m.polygonOffset,m.polygonOffsetFactor,m.polygonOffsetUnits,m.vertexColors,
+   m.blending,m.flatShading,m.fog,o.castShadow,o.receiveShadow,o.renderOrder].join('|');
   const transform=new T.Matrix4().multiplyMatrices(inv,o.matrixWorld);
   if(!groups.has(key))groups.set(key,{m,source:o,parts:[],vertices:0,count:0});
   const b=groups.get(key);
   b.vertices+=g.attributes.position.count;b.count+=g.index?.count??g.attributes.position.count;
-  b.parts.push({g,transform});discard.add(g);
+  if(tintable&&!m.color.equals(b.m.color))b.useTint=true;
+  b.parts.push({g,transform,tint:m.color});discard.add(g);
+  // Deck sections arrive in road order. Record a cumulative index range
+  // per material so a moving cutaway can still use just one call per batch.
+  const start=o.userData.deckStart;
+  if(start!==undefined){
+   const ranges=b.ranges??=[];
+   if(ranges.at(-1)?.start===start)ranges.at(-1).count=b.count;
+   else ranges.push({start,count:b.count});
+  }
  });
  root.clear();
  // Never expand indexed cars to per-triangle arrays. Copy the shared wheels
  // directly into each final batch and correct winding for mirrored axles.
  const v=new T.Vector3(),normal=new T.Matrix3();
- for(const {m,source,vertices,count,parts} of groups.values()){
+ for(const {m,source,vertices,count,parts,useTint,ranges} of groups.values()){
   const pos=new Float32Array(vertices*3),nor=new Float32Array(vertices*3),uv=new Float32Array(vertices*2);
   const indices=vertices<65536?new Uint16Array(count):new Uint32Array(count);
-  const color=m.vertexColors?new Float32Array(vertices*3).fill(1):null;
+  const color=useTint?new Uint16Array(vertices*3):m.vertexColors?new Float32Array(vertices*3).fill(1):null;
   let base=0,offset=0;
-  for(const {g,transform} of parts){
+  for(const {g,transform,tint} of parts){
    const a=g.attributes;
    normal.getNormalMatrix(transform);
+   const r=useTint?Math.round(tint.r*65535):0;
+   const green=useTint?Math.round(tint.g*65535):0;
+   const blue=useTint?Math.round(tint.b*65535):0;
    for(let i=0;i<a.position.count;i++){
+    if(useTint){const at=3*(base+i);color[at]=r;color[at+1]=green;color[at+2]=blue;}
     v.fromBufferAttribute(a.position,i).applyMatrix4(transform).toArray(pos,3*(base+i));
     if(a.normal)v.fromBufferAttribute(a.normal,i).applyNormalMatrix(normal).toArray(nor,3*(base+i));
    }
    if(a.uv)uv.set(a.uv.array,base*2);
-   if(color&&a.color)color.set(a.color.array,base*3);
+   if(!useTint&&color&&a.color)color.set(a.color.array,base*3);
    const reflect=transform.determinant()<0,idx=g.index?.array,n=idx?.length??a.position.count;
    for(let k=0;k<n;k+=3){
     const ib=reflect?k+2:k+1,ic=reflect?k+1:k+2;
@@ -152,9 +173,12 @@ export function batchScenery(root){
   }
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));
-  g.setAttribute('uv',new T.BufferAttribute(uv,2));if(color)g.setAttribute('color',new T.BufferAttribute(color,3));g.setIndex(new T.BufferAttribute(indices,1));
+  g.setAttribute('uv',new T.BufferAttribute(uv,2));if(color)g.setAttribute('color',new T.BufferAttribute(color,3,!!useTint));g.setIndex(new T.BufferAttribute(indices,1));
   g.computeBoundingSphere();
-  const object=new T.Mesh(g,m);
+  const material=useTint?m.clone():m;
+  if(useTint){material.color.setHex(0xffffff);material.vertexColors=true;}
+  const object=new T.Mesh(g,material);
+  if(ranges)object.userData.ranges=ranges;
   object.castShadow=source.castShadow;object.receiveShadow=source.receiveShadow;object.renderOrder=source.renderOrder;
   root.add(object);
  }

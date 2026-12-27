@@ -4,13 +4,58 @@ const levels=Array.from({length:6},(_,i)=>stageAt(i));
 import assert from 'node:assert/strict';
 import * as T from './dist/vendor/three.module.min.js';
 import {makeCar,makeTruck,createDriveLamps} from './dist/vehicle.mjs';
+import {buildBarrier,setCutaway} from './dist/buildings.mjs';
 import {batchScenery} from './dist/scenery.mjs';
 import {cars,state,boxes,corners,step} from './dist/physics.mjs';
 import {ParkingRender} from './dist/render.mjs';
 
-const ctx={createLinearGradient(){return {addColorStop(){}}},createRadialGradient(){return {addColorStop(){}}},
+const ctx={beginPath(){},moveTo(){},lineTo(){},fill(){},createLinearGradient(){return {addColorStop(){}}},createRadialGradient(){return {addColorStop(){}}},
  fillRect(){},fillText(){},save(){},restore(){},putImageData(){},createImageData(w,h){return {data:new Uint8ClampedArray(4*w*h)};}};
 globalThis.document={createElement(){return {getContext:()=>ctx};}};
+// The coloured bands share a batch, while the original materials, roughness
+// and world-space collision shape must survive baking without NaNs.
+const tintGroup=new T.Group(),tints=[0x115599,0xce4519,0xb1cedb];
+const originals=tints.map((color,i)=>{
+ const m=new T.MeshStandardMaterial({color,roughness:i<2?.6:.7});
+ tintGroup.add(new T.Mesh(new T.BoxGeometry(),m));return m;
+});
+assert.equal(batchScenery(tintGroup),2);
+assert.deepEqual(originals.map(m=>m.color.getHex()),tints);
+const colors=tintGroup.children[0].geometry.attributes.color;
+for(let i=0;i<2;i++)assert.ok(Math.abs(colors.getX(i*24)-originals[i].color.r)<.00001);
+// Simulate a sparse rail batch across three deck sections. One material
+// appears only on the upper storey and must disappear completely.
+const decks=new T.Group(),ramp={ramp:{radius:10}},parts={cutaways:[],decks};
+for(const [start,c] of [[0,1],[22,1],[45,1],[45,2]]){
+ const mesh=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:c/2}));
+ mesh.userData.deckStart=start;decks.add(mesh);
+}
+assert.equal(batchScenery(decks),2);
+for(const [z,chase,expected] of [[0,true,[72,0]],[14,true,[108,36]],[-20,true,[36,0]],[0,false,[108,36]]]){
+ setCutaway(parts,ramp,z,chase);
+ assert.deepEqual(decks.children.map(m=>m.geometry.drawRange.count),expected);
+ assert.deepEqual(decks.children.map(m=>m.visible),expected.map(n=>n>0));
+}
+const load=T.TextureLoader.prototype.load;
+T.TextureLoader.prototype.load=()=>new T.Texture();
+let barriers=0;
+for(let index=0;index<144;index++){
+ const stage=stageAt(index);
+ for(const b of stage.obstacles.filter(v=>v.barrier)){
+  const fixture=buildBarrier(b,stage);
+  // Drop the translucent ground-contact shadow before measuring the solid.
+  for(const m of [...fixture.children])if(m.material.transparent)m.removeFromParent();
+  meshStats(fixture);batchScenery(fixture);meshStats(fixture);
+  const bounds=new T.Box3().setFromObject(fixture,true);
+  for(const dir of [-1,1]){
+   const pt=dir<0?bounds.min:bounds.max;
+   assert.ok(Math.abs(pt.x-dir*b.w/2)<.00001&&Math.abs(pt.z-dir*b.l/2)<.00001);
+  }
+  barriers++;
+ }
+}
+assert.ok(barriers>20);
+T.TextureLoader.prototype.load=load;
 const lamps=createDriveLamps();
 function colours(model){
  const values=new Set();
@@ -89,4 +134,4 @@ render.snapAngle=true;
 render.drawShowroom(1,.016,Math.PI*.75);
 assert.equal(render.renderer.shadowMap.needsUpdate,true);
 assert.ok(Math.abs(render.showroomCar.rotation.y+Math.PI*.75)<1e-8);
-console.log(JSON.stringify({lampStates,replayBrake:true,frustumSamples,instantShadow:true,parkedTriangles:after.faces,expandedBytes:expanded,indexedBytes:after.bytes}));
+console.log(JSON.stringify({barriers,lampStates,replayBrake:true,frustumSamples,instantShadow:true,parkedTriangles:after.faces,expandedBytes:expanded,indexedBytes:after.bytes}));
