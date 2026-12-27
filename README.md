@@ -1,6 +1,6 @@
-# 倒倒倒！停！ · V12
+# 倒倒倒！停！ · V13
 
-[在线试玩](https://reverse-stop-mic-parking.dapperglass16.chatgpt.site) · [声控驾驶](docs/声控说明.md) · [V12 验收记录](docs/QA-V12.md)
+[在线试玩](https://reverse-stop-mic-parking.dapperglass16.chatgpt.site) · [声控驾驶](docs/声控说明.md) · [V13 验收记录](docs/QA-V13.md)
 
 在滨海、地库、物流港、单向窄径、高层停车场、螺旋停车楼和午夜场挑战倒车。关卡按固定种子和关号生成。同一关号对应相同的路线与障碍。默认中文，可切换英文。四款乘用车和半挂车各有不同的转向与制动特性。
 
@@ -20,9 +20,11 @@
 
 运行 `python QA-render-browser.py --all` 检查七种场地和三种视角，附加 `--cpu 4` 可模拟 CPU 降速。输出为浏览器动画帧间隔和主视图绘制调用数。移动视口、触摸和降速由桌面 Chromium 模拟，实际设备结果会不同。
 
+使用 `python QA-render-browser.py --layout` 检查 24 种视口的按钮命中、挡位切换、后视镜和倒车屏遮挡，附加 `--english` 切换英文。此检查使用 Chromium 的模拟音频输入。
+
 ## 项目结构
 
 - dist/courses.mjs、road.mjs 负责关卡生成和道路坡度。city.mjs、buildings.mjs、materials.mjs、traffic.mjs 负责场景和材质。
 - dist/command-pack.mjs、voice-worklet.mjs、voice.mjs 负责本地识别。voice-drive.mjs 保存当前驾驶动作，physics.mjs 计算车辆运动。
 - dist/save-store.mjs 负责版本化存档、旧档迁移和本机存储适配。微信、抖音和小红书只做过模拟接口测试，尚未在真实宿主验收。进度保存在当前设备。
-- [V11 声控验收](docs/QA-V11.md) · [V10 场景与存档记录](docs/QA-V10.md) · [素材来源](dist/assets/SOURCES.txt) · [Three.js 许可](dist/vendor/THREE-LICENSE.txt)
+- [V12 验收记录](docs/QA-V12.md) · [V11 声控验收](docs/QA-V11.md) · [V10 场景与存档记录](docs/QA-V10.md) · [素材来源](dist/assets/SOURCES.txt) · [Three.js 许可](dist/vendor/THREE-LICENSE.txt)

@@ -62,9 +62,14 @@ body[data-lesson] .overlay{display:block;backdrop-filter:none;background:none;pa
 .modal[data-type=mix] header{margin-bottom:.85em}
 .modal[data-type=mix] #enableSpeech,.modal[data-type=mix] #tuning p:last-child{display:none}
 #mixClose{color:var(--aqua)}
-.drive-state{position:absolute;bottom:calc(100% + .65em);left:50%;transform:translateX(-50%);display:grid;gap:.35em;background:#071b35d9;min-width:9.6em;text-align:center;padding:.55em .8em;color:var(--sun);border-radius:.42em;pointer-events:none}
+/* Keep command strength near the moving distance, clear of the brake and gear controls. */
+.drive-state{display:grid;gap:4px;margin-top:6px;padding:4px 7px;width:max-content;min-width:6.6em;
+ border-radius:6px;color:var(--sun);background:#061932e0;text-align:left;font-size:clamp(11px,.94em,16px);
+ line-height:1.25;pointer-events:none;white-space:nowrap}
+@media(orientation:portrait) and (max-width:459px){
+ .drive-state{margin-top:43px}
+}
 .drive-state i{display:block;height:3px;background:var(--sun);transform-origin:left}
-#driveState:not([hidden])~.centersteer{background:var(--sun);color:var(--ink)}
 @media(max-height:810px){
  #settingsPanel,#modal[data-type=mix]{font-size:14px;padding-block:1.1em;gap:.72em}
  #settingsPanel h2,#modal[data-type=mix] h2{font-size:1.7em}
@@ -196,12 +201,73 @@ html[lang=en] #lessonStatus{letter-spacing:-.015em}
 #lessonWords:has(span[lang=en]) button[data-sample=forward]{flex-grow:1.48}
 #lessonWords:not(.listening) span[lang=en]::after{margin-left:.24em}
 #game #centerSteer,#game #stopShout{background:#af341d;color:#fff;touch-action:none;font-weight:900}
-#game #driveState:not([hidden])~#centerSteer{background:#ffbc3c;color:#15263c}
+#game:has(#driveState:not([hidden])) #centerSteer{background:#ffbc3c;color:#15263c}
 #game #centerSteer:active,#game #stopShout:active{background:#fff;color:#8e260e}
-.drive-state{white-space:nowrap;pointer-events:none}
 @media (max-width:440px){
  #lessonWords:has(button[data-sample=forward] span[lang=en]){gap:.33em}
  #lessonWords span[lang=en]{font-size:clamp(11px,3.32vw,15px)}
  #lessonWords:has(span[lang=en]) small{font-size:.74em}
 }
 .lesson-tip strong,#stopCue{white-space:nowrap}
+
+/* Driving controls keep a usable slider and a full thumb target for Brake. */
+#game :is(#stopShout,#centerSteer){
+ min-width:56px;min-height:38px;padding:.36em .72em;
+ font-size:max(12px,.96em);background:#bc341b;box-shadow:inset 0 1px 0 #ffb78a55,0 2px 0 #631b12;
+}
+#game #centerSteer{width:max(72px,6em);left:50%;transform:translateX(-50%)}
+#game #gameMicControls{padding-bottom:max(47px,3.6em)}
+#game .powerrow{gap:clamp(4px,.6vw,8px);min-width:max(232px,17em);min-height:40px;margin-top:7px}
+#game .powerrow label{font-size:max(11px,1em)}
+#game #power{height:34px;min-width:62px;flex:1;touch-action:none;margin:0}
+#game #powertext{min-width:3.1em;width:auto;font-size:max(11px,1.12em);text-align:center}
+#game #touchControls{max-width:calc(100vw - var(--r) - var(--x))}
+#game .gearrow{width:max-content}
+#game .gear{min-height:34px;white-space:nowrap}
+html[lang=en] #game .gas{font-size:calc(var(--key)*.34);text-indent:0}
+html[lang=en] #game .gas small{font-size:max(10px,.53em)}
+#game .steer,#game .gas{touch-action:none}
+#game .camera-switch .smallbtn{min-height:32px}
+@media(max-width:1110px),(max-height:510px){
+ #game .powerrow label{position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+ #game .powerrow{min-width:165px}
+ #game #powertext{font-variant-numeric:tabular-nums}
+ #game .steer{min-width:43px}
+ #game .gas small{font-size:max(.42em,9px)}
+}
+@media(orientation:landscape){
+ #venue[data-view=cockpit]~#drivingHUD .gearrow{bottom:var(--b)}
+ #venue[data-view=cockpit]~#drivingHUD .caption{left:19%;font-size:11px;bottom:var(--b)}
+ #venue[data-view=cockpit]~#drivingHUD .record{display:none}
+ #venue[data-view=cockpit]~#drivingHUD .steer{bottom:calc(var(--b) + 37px)}
+}
+@media(orientation:landscape) and (max-height:440px){
+ #venue[data-view=cockpit]~#drivingHUD .caption{left:var(--x);transform:none}
+ #game .powerrow{margin-top:4px}
+ #game .gearrow{font-size:11.5px}
+ #game .gear{padding:.44em .92em}
+ #game #centerSteer,#game #stopShout{min-height:36px}
+}
+@media(orientation:portrait){
+ #game{--pedal-space:max(var(--key)*1.94,var(--key)*1.27 + 61px)}
+ #game .caption{bottom:calc(var(--b) + var(--pedal-space))}
+ #game .gearrow{bottom:calc(var(--b) + var(--pedal-space) + 2em)}
+ #game #venue[data-view=cockpit]~#drivingHUD .gearrow,
+ #game #venue[data-view=cockpit]~#drivingHUD .caption{
+  left:68%;transform:translateX(-50%)
+ }
+ #game #venue[data-view=cockpit]~#drivingHUD .gear{padding-inline:.90em}
+ #game #venue[data-view=cockpit]~#drivingHUD .record{display:none}
+ #game #venue[data-view=cockpit]~#drivingHUD .caption{font-size:max(11px,.89em)}
+}
+@media(orientation:portrait) and (max-width:370px){
+ #game .gearrow{font-size:11px}
+ #game .gear{padding-inline:.85em}
+ #venue .hudright>div:not(#speed){font-size:9px}
+ #venue .hudright #liveGrade:not(.hot){display:none}
+ #venue .hudright #direction{max-width:22vw;white-space:normal;line-height:1.2}
+ #game .match-header .camera-switch{gap:.74em}
+ #game .match-header .camera-switch .smallbtn{font-size:10.5px}
+ #game #rampCue strong{font-size:1.09em}
+ #game .walk-actions button{width:36px}
+}

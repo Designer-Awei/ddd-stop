@@ -138,7 +138,7 @@ function applyVoice(id,preview=false,latency=null,at=performance.now()){
   return;
  }
  lastVoice=tr('「')+word+tr('」')+(id==='forward'?tr(' · D 挡'):id==='reverse'?tr(' · R 挡'):id==='stop'?tr(' · 刹车'):'');
- if(!voiceDir)notify(lastVoice,650);
+ if(id==='stop')notify(lastVoice,650);
 }
 function ensureRealtime(){
  const model=usingPack()?language():voiceModel;
@@ -641,7 +641,8 @@ $('calibrate').onclick=()=>{if(!micStream){notify(tr('请先开启麦克风'));r
  ['cameraOutside','cameraDriver','cameraFollow'].forEach((id,index)=>{
   $(id).classList.toggle('active',index===n);$(id).setAttribute('aria-pressed',String(index===n));
  });
- renderer.viewDirty=true;if(announce)notify([tr('车外指挥 · 拖动画面转头'),tr('驾驶舱 · 实时倒车影像'),tr('跟车 · 同时观察车身和车位')][n],900);
+ renderer.viewDirty=true;
+ if(announce)$('viewNotice').textContent=[tr('车外指挥 · 拖动画面转头'),tr('驾驶舱 · 实时倒车影像'),tr('跟车 · 同时观察车身和车位')][n];
 }
 $('cameraFollow').onclick=()=>setView(2);
 $('cameraOutside').onclick=()=>setView(0);$('cameraDriver').onclick=()=>setView(1);$('challenges').onclick=challengePanel;$('levelSteps').onclick=e=>{let i=e.target.closest('[data-level]')?.dataset.level;if(i!==undefined)showLevel(stageIndex(i));};
@@ -937,7 +938,12 @@ function leaveLesson(where){
  else $('voiceEntry').focus({preventScroll:true});
 }
 function wave(){let c=$('wave'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);waveData.copyWithin(0,1);waveData[waveData.length-1]=volume;g.strokeStyle='#344b40';g.lineWidth=1;g.beginPath();g.moveTo(0,c.height/2);g.lineTo(c.width,c.height/2);g.stroke();if(buffer&&micStream&&!replay&&mode==='mic'){g.strokeStyle='#d5f68c';g.lineWidth=1.35;g.beginPath();for(let i=0;i<c.width;i++){let k=Math.floor(i*(buffer.length-1)/(c.width-1));let y=c.height/2-clamp(buffer[k]*2.7,-.97,.97)*(c.height/2-2);i?g.lineTo(i,y):g.moveTo(i,y);}g.stroke();return;}let bw=c.width/waveData.length;for(let i=0;i<waveData.length;i++){let v=waveData[i];let h=3+v*(c.height-4)*(.6+.4*Math.sin(i*2.28)**2);g.fillStyle=v>.76?'#ff765c':v>.35?'#f0d36e':'#cfea80';g.globalAlpha=.3+.7*i/waveData.length;g.fillRect(i*bw,c.height/2-h/2,bw-1,h);}g.globalAlpha=1;}
-function startResult(){if(resultPaid)return;resetDriveHeld();resultPaid=true;running=false;touchGas=false;keys.clear();manualDir=0;voiceDir=0;resetVoiceSegment();s.award=0;s.bonuses=[];s.newBest=false;
+function startResult(){
+ if(resultPaid)return;
+ // Preserve the impact speed for coaching and the recorded frames for replay.
+ // The live vehicle has stopped. A finished run cannot retain a drive command.
+ s.impactSpeed=s.v;s.v=s.volume=s.steer=0;s.command='straight';s.braking=false;
+ resetDriveHeld();resultPaid=true;running=false;touchGas=false;keys.clear();manualDir=0;voiceDir=0;resetVoiceSegment();s.award=0;s.bonuses=[];s.newBest=false;
  if(s.trial){
   if(s.status==='parked')notify(tr('试驾完成 · ')+grade(s.score)+tr(' 级'),1350);
   else{$('impact').classList.add('hit');notify(tr(s.hit),1200);}
@@ -983,7 +989,7 @@ function finishTips(win){
  if(s.level.ramp&&s.hit.includes('护栏'))return tr('在弯道入口按提示转向。保持倒车即可循弯，平层再回正。');
  if(s.hit.includes('护栏'))return tr('先向前调直，再让车厢尾部对准卸货口。');
  if(s.hit.includes('豪车')||s.hit.includes('侧墙'))return tr('切到跟车视角，先挂 D 挡调整横向位置。');
- const d=Math.max(1,Math.ceil(100*s.v*s.v/(2*(s.level.truck?5.2:s.car.brake))));
+ const d=Math.max(1,Math.ceil(100*s.impactSpeed*s.impactSpeed/(2*(s.level.truck?5.2:s.car.brake))));
  return (mode==='touch'?tr('松开油门'):stopHint())+tr('后还会滑行。按刚才的速度，至少要留 ')+d+tr(' cm。');
 }
 function repaintReview(){
@@ -995,6 +1001,9 @@ function finishModal(){
  const badge=win?grade(s.score):'×',stage=(s.trial?tr('试驾 · ')+tr(s.car.name)+'　':'')+compactLabel(level)+' / '+tr(s.level.name);
  const title=win?(s.trial?tr('试驾完成'):s.newBest?tr('新纪录！'):tr('停车成功！')):tr(s.hit)||tr('未能停稳');
  const go=(id,word)=>'<button class="cta result-go" id="'+id+'">'+word+' <svg class="ico" aria-hidden="true"><use href="#i-next"/></svg></button>';
+ const thirdLabel=!win?tr('撞击速度'):s.trial?tr('试驾用时'):tr('积分奖励');
+ const thirdValue=!win?(Math.abs(s.impactSpeed)*3.6).toFixed(1):s.trial?s.elapsed.toFixed(1):'+'+s.award;
+ const thirdUnit=!win?'km/h':s.trial?'s':'R';
  const link=(id,icon,label)=>'<button id="'+id+'"><svg class="ico" aria-hidden="true"><use href="#i-'+icon+'"/></svg>'+label+'</button>';
  document.body.dataset.finish=win?'win':'lose';
  if(renderer){renderer.finished=true;renderer.viewDirty=true;}
@@ -1005,7 +1014,7 @@ function finishModal(){
    <div class="final-values">
     <div><small>${tr("本次得分")}</small><strong>${win?s.score:0}</strong></div>
     <div><small>${tr("车尾距墙")}</small><strong>${cm<10&&cm>0?cm.toFixed(1):Math.round(cm)}<em> cm</em></strong></div>
-    <div><small>${s.trial?tr('试驾用时'):tr('积分奖励')}</small><strong>${s.trial?s.elapsed.toFixed(1):'+'+s.award}<em> ${s.trial?'s':'R'}</em></strong></div>
+    <div><small>${thirdLabel}</small><strong>${thirdValue}<em> ${thirdUnit}</em></strong></div>
    </div>
    <p class="coach">${finishTips(win)}</p>
    ${s.bonuses?.length?'<p class="winnings">'+s.bonuses.join('　')+'</p>':''}

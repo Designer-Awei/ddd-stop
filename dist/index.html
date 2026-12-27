@@ -36,10 +36,13 @@
   <div class="panorama lobby-only" aria-hidden="true"><i></i><i></i><i></i></div>
   <div id="view" aria-label="实时三维场景"></div><div class="vignette"></div>
   <div class="HUD match-only">
-    <div class="distance"><span id="distanceLabel">车尾距墙</span><strong id="distance">6.83</strong><b id="unit">m</b></div>
+    <div class="distance"><span id="distanceLabel">车尾距墙</span><strong id="distance">6.83</strong><b id="unit">m</b>
+      <div class="drive-state" id="driveState" hidden><b id="driveLabel"></b><i id="driveStrength"></i></div>
+    </div>
     <div class="hudright"><div id="speed">0.0 <span>km/h</span></div><div id="direction" class="direc">方向 / 正</div><div id="liveGrade" class="gradehud">目标 S</div><div id="alignmeter" class="direc alignmeter" hidden>车尾偏移 0 cm</div></div>
   </div>
   <div class="goalbar match-only"><div class="goalTrack"><i id="goalfill"></i><div class="zone"></div></div><div><span id="nearTarget">S 级 · 极限贴墙</span><div id="rampCue" hidden><strong id="curveAdvice"></strong><span id="deckMeter"></span></div></div></div>
+  <span id="viewNotice" role="status" aria-live="polite" style="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden"></span>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div class="quietstrip match-only" id="quietstrip"><span id="quiettext">停稳后计分</span><div class="quietprog"><i id="quietfill"></i></div></div>
   <div id="replayHUD" class="replayHUD match-only" hidden><div class="replaytitle"><b>● 精彩回放</b><span id="replayclock">-2.00 s</span></div><canvas id="liveReplayGraph"></canvas><div class="replaylabels"><span>离墙距离</span><span id="graphThrottle">油门力度</span></div></div>
@@ -164,7 +167,6 @@
 <div id="drivingHUD" class="driving-hud match-only">
   <div class="gearrow" aria-label="行车挡位"><button id="gearR" class="gear active" aria-pressed="true"><b>R</b> 倒车</button><button id="gearD" class="gear" aria-pressed="false"><b>D</b> 前进</button><span id="gearHint" hidden>倒车挡</span></div>
   <div id="gameMicControls" class="game-mic-controls">
-    <div class="drive-state" id="driveState" hidden><b id="driveLabel"></b><i id="driveStrength"></i></div>
     <button class="steer drive-key" data-dir="-1" aria-label="左微调"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg><small>左微调</small></button>
     <button id="gameMic" class="game-mic" aria-label="开关麦克风"><span class="mic-symbol"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4m-3 0h6"/></svg></span><strong id="gameMicText">麦克风</strong><div class="live-meter"><i id="gameVolFill"></i></div></button>
     <button class="steer drive-key" data-dir="1" aria-label="右微调"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg><small>右微调</small></button>

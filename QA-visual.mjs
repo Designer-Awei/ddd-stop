@@ -6,12 +6,46 @@ import * as T from './dist/vendor/three.module.min.js';
 import {makeCar,makeTruck,createDriveLamps} from './dist/vehicle.mjs';
 import {buildBarrier,setCutaway} from './dist/buildings.mjs';
 import {batchScenery} from './dist/scenery.mjs';
-import {cars,state,boxes,corners,step} from './dist/physics.mjs';
+import {Cockpit} from './dist/cockpit.mjs';
+import {surface} from './dist/road.mjs';
+import {cars,state,boxes,corners,step,predictRearPath} from './dist/physics.mjs';
 import {ParkingRender} from './dist/render.mjs';
 
-const ctx={beginPath(){},moveTo(){},lineTo(){},fill(){},createLinearGradient(){return {addColorStop(){}}},createRadialGradient(){return {addColorStop(){}}},
+const ctx={clearRect(){},arc(){},ellipse(){},stroke(){},beginPath(){},moveTo(){},lineTo(){},fill(){},createLinearGradient(){return {addColorStop(){}}},createRadialGradient(){return {addColorStop(){}}},
  fillRect(){},fillText(){},save(){},restore(){},putImageData(){},createImageData(w,h){return {data:new Uint8ClampedArray(4*w*h)};}};
 globalThis.document={createElement(){return {getContext:()=>ctx};}};
+// Verify visible guide bars against the same world-space prediction used
+// by physics. Exercise turns, grades, trailer articulation and repeated resizes.
+const cockpit=new Cockpit(new T.Scene());
+assert.equal(cockpit.groundGuides.children.length,3);
+let bars=0;
+for(let i=0;i<49;i++)for(const steer of [-.57,0,.57]){
+ const vehicle=state(i,i%4);
+ vehicle.steer=steer;
+ cockpit.pose(vehicle,vehicle,[320/568,1.333,844/390][i%3]);
+ const points=predictRearPath(vehicle,steer);
+ const expected=[[],[],[]];
+ const segment=(zone,a,b)=>{
+  const u=surface(vehicle.level,a.x,a.z),v=surface(vehicle.level,b.x,b.z);
+  if(Math.hypot(v.x-u.x,v.y-u.y,v.z-u.z)>.01&&Math.min(a.z,b.z)>.065&&
+     Math.max(Math.abs(a.x),Math.abs(b.x))<vehicle.level.side)expected[zone].push([u,v]);
+ };
+ for(let j=0;j<30;j++)for(const side of ['left','right'])segment(j<5?0:j<12?1:2,points[j][side],points[j+1][side]);
+ for(const [z,k] of [4,10,21].entries())segment(z,points[k].left,points[k].right);
+ for(const [zone,list] of cockpit.lines.entries()){
+  assert.ok(list.isInstancedMesh&&list.count<=list.instanceMatrix.count);
+  assert.equal(list.count,expected[zone].length);
+  for(const [id,pair] of expected[zone].entries()){
+   const m=new T.Matrix4();list.getMatrixAt(id,m);
+   pair.forEach(({x,y,z},end)=>{
+    const point=new T.Vector3(0,0,end-.5).applyMatrix4(m);
+    assert.ok(point.distanceTo(new T.Vector3(x,y+.042,z))<.00002);
+   });
+   bars++;
+  }
+ }
+}
+assert.ok(bars>5000);
 // The coloured bands share a batch, while the original materials, roughness
 // and world-space collision shape must survive baking without NaNs.
 const tintGroup=new T.Group(),tints=[0x115599,0xce4519,0xb1cedb];
@@ -134,4 +168,4 @@ render.snapAngle=true;
 render.drawShowroom(1,.016,Math.PI*.75);
 assert.equal(render.renderer.shadowMap.needsUpdate,true);
 assert.ok(Math.abs(render.showroomCar.rotation.y+Math.PI*.75)<1e-8);
-console.log(JSON.stringify({barriers,lampStates,replayBrake:true,frustumSamples,instantShadow:true,parkedTriangles:after.faces,expandedBytes:expanded,indexedBytes:after.bytes}));
+console.log(JSON.stringify({bars,barriers,lampStates,replayBrake:true,frustumSamples,instantShadow:true,parkedTriangles:after.faces,expandedBytes:expanded,indexedBytes:after.bytes}));
