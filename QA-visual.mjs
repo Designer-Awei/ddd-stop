@@ -20,7 +20,7 @@ const cockpit=new Cockpit(new T.Scene());
 assert.equal(cockpit.groundGuides.children.length,3);
 let bars=0;
 for(let i=0;i<49;i++)for(const steer of [-.57,0,.57]){
- const vehicle=state(i,i%4);
+ const vehicle=state(i,i%cars.length);
  vehicle.steer=steer;
  cockpit.pose(vehicle,vehicle,[320/568,1.333,844/390][i%3]);
  const points=predictRearPath(vehicle,steer);
@@ -98,8 +98,8 @@ function colours(model){
 }
 const parked=makeCar(cars[1],1),stationary=colours(parked);
 let lampStates=0;
-for(let i=0;i<5;i++){
- const active=i===4?makeTruck().trailer:makeCar(cars[i],i);
+for(let i=0;i<=cars.length;i++){
+ const active=i===cars.length?makeTruck().trailer:makeCar(cars[i],i);
  lamps.attach(active);
  for(const brake of [true,false])for(const reverse of [false,true]){
   lamps.update(brake,reverse);

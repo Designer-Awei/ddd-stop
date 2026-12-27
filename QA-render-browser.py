@@ -306,11 +306,257 @@ def check_panels(browser, url, english):
     return failures,errors
 
 
+GARAGE_SIZES = PANEL_SIZES + [
+    (393, 869),
+    (412, 797),
+    (430, 932),
+    (932, 430),
+    (360, 780),
+    (915, 412),
+    (375, 812),
+    (812, 375),
+    (1024, 1024),
+    (600, 800),
+    (1280, 550),
+    (640, 360),
+]
+GARAGE_FIT = """()=>{
+ const issues=[], el=s=>document.querySelector(s), status=__parkingStatus();
+ const rects=new Map(), W=innerWidth,H=innerHeight;
+ for(const q of ['html','body','#game','#venue','#lobbyUI']){
+  const e=el(q),b=e.getBoundingClientRect();
+  if(Math.abs(e.scrollLeft)+Math.abs(e.scrollTop)>0 || Math.abs(b.left)+Math.abs(b.top)>1)issues.push([q,'scrolled',b.x,b.y,e.scrollLeft,e.scrollTop]);
+ }
+ const watch=['#carName','.collection','.garage-strip','#carSelect','#carDetail','#carPrev','#carNext','#inspectCar'];
+ if(status.inspecting)watch.push('#statsToggle','#compareKey','.radar-plot','.axis-brake','.axis-speed','.axis-width','.axis-length','.axis-radius','.zoom','#zoomRange','#exitStudio');
+ const slots=Array.from(document.querySelectorAll('[data-car]'));
+ if(slots.length){
+   const active=slots[2],b=active.getBoundingClientRect(),c=el('.garage-strip').getBoundingClientRect();
+   if(slots.length!==5||Math.abs(b.x+b.width/2-c.x-c.width/2)>.6||active.getAttribute('aria-pressed')!=='true')issues.push('centre');
+   if(slots.some((btn,k)=>+btn.dataset.car!==(status.previewCar+k+8)%10))issues.push('order');
+ }
+ for(const q of watch){
+  const e=el(q),b=e.getBoundingClientRect();
+  if(!b.width||!b.height||getComputedStyle(e).visibility==='hidden')continue;
+  if(b.left<-.5||b.right>W+.5||b.top<-.5||b.bottom>H+.5)issues.push([q,'clip',b.x,b.y,b.width,b.height]);
+  if(e.matches('button,input')&&!e.disabled){
+   for(const frac of [.3,.5,.7]){
+    const hit=document.elementFromPoint(b.x+b.width*frac,b.y+b.height*.5);
+    if(!e.contains(hit))issues.push([q,'blocked',hit?.id||hit?.tagName]);
+   }
+  }
+  if(q==='.radar-plot'&&(b.width<55||b.height<52))issues.push([q,'small',b.width,b.height]);
+  if(e.matches('.axis-speed,.axis-length,.axis-width,.axis-brake,.axis-radius')){
+   for(const child of e.children){
+    const range=document.createRange();range.selectNodeContents(child);
+    const v=range.getBoundingClientRect();
+    if(v.left<-.5||v.right>W+.5||v.top<-.5||v.bottom>H+.5)issues.push([q,'text clipped']);
+   }
+  }
+  for(const [other,t] of rects){
+   if(e.contains(el(other))||el(other).contains(e))continue;
+   const x=Math.min(b.right,t.right)-Math.max(b.left,t.left),y=Math.min(b.bottom,t.bottom)-Math.max(b.top,t.top);
+   if(x>3&&y>3&&q!=='.radar-plot'&&other!=='.radar-plot')issues.push([q,other,Math.round(x),Math.round(y)]);
+  }
+  rects.set(q,b);
+ }
+ return issues;
+}"""
+
+
+def check_garage(browser, url, english):
+    page = browser.new_page(
+        viewport={"width": 393, "height": 869}, has_touch=True, is_mobile=True, reduced_motion="reduce"
+    )
+    errors, failures = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: errors.append(m.text[:300]) if m.type == "error" else None)
+    page.set_default_timeout(30000)
+    page.goto(url, wait_until="load", timeout=60000)
+    page.wait_for_selector("#lessonGo")
+
+    def tap(key):
+        page.locator("#" + key).tap()
+
+    client = page.context.new_cdp_session(page)
+
+    def swipe(offset, selector="#carSlots", cancel=False):
+        bounds = page.locator(selector).bounding_box()
+        x = bounds["x"] + bounds["width"] / 2
+        y = bounds["y"] + bounds["height"] / 2
+        for i in range(9):
+            client.send(
+                "Input.dispatchTouchEvent",
+                dict(
+                    type="touchMove" if i else "touchStart", touchPoints=[dict(x=x + offset * i / 8, y=y, id=1)]
+                ),
+            )
+        client.send(
+            "Input.dispatchTouchEvent", dict(type="touchCancel" if cancel else "touchEnd", touchPoints=[])
+        )
+        page.evaluate("()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))")
+
+    def stats():
+        return page.evaluate("()=>__parkingStatus()")
+
+    if english:
+        tap("lessonLang")
+    tap("lessonSkip")
+    tap("touchmode")
+    page.wait_for_function("()=>__parkingStatus().drawCalls>0")
+    checked = 0
+
+    def audit(name):
+        nonlocal checked
+        for w, h in GARAGE_SIZES:
+            page.set_viewport_size(dict(width=w, height=h))
+            page.evaluate("()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))")
+            issues = page.evaluate(PANEL_FIT, "#lobbyUI") + page.evaluate(GARAGE_FIT)
+            if issues:
+                failures.append([name, w, h, issues])
+            checked += 1
+        page.set_viewport_size(dict(width=393, height=869))
+        page.wait_for_timeout(90)
+
+    tap("carPrev")
+    assert stats()["previewCar"] == 9
+    tap("carNext")
+    assert stats()["previewCar"] == 0
+    assert page.evaluate(
+        """async()=>{
+      const sheet=new Image();
+      sheet.src="./assets/fleet.webp";
+      await sheet.decode();
+      return sheet.naturalHeight===1080&&sheet.naturalWidth===224;
+    }"""
+    )
+    swipe(65)
+    assert stats()["previewCar"] == 9
+    swipe(-65, "#carDetail")
+    assert stats()["previewCar"] == 0 and not stats()["inspecting"]
+    swipe(-65, cancel=True)
+    assert stats()["previewCar"] == 0
+    swipe(125)
+    assert stats()["previewCar"] == 8
+    swipe(-125)
+    assert stats()["previewCar"] == 0
+    page.locator('[data-car="2"]').tap()
+    assert stats()["previewCar"] == 2
+    audit("locked")
+    tap("inspectCar")
+    tap("studioLight")
+    page.locator('[data-angle="139"]').tap()
+    assert not page.locator("#statSpeed").is_visible()
+    audit("compare")
+    tap("statsToggle")
+    assert page.locator("#statSpeed").is_visible()
+    audit("details")
+    page.locator("#zoomRange").press("End")
+    assert stats()["zoom"] == 1.75
+    audit("zoom")
+    tap("resetOrbit")
+    assert stats()["zoom"] == 1
+    reference = page.locator("#radarReference").get_attribute("points")
+    assert len(reference.split()) == 5
+    charts = set()
+    swipe(125)
+    assert stats()["previewCar"] == 0 and stats()["inspecting"]
+    for i in range(10):
+        page.locator(f'[data-car="{i}"]').tap()
+        assert stats()["previewCar"] == i
+        assert page.locator("#radarReference").get_attribute("points") == ("" if not i else reference)
+        points = page.locator("#radarFill").get_attribute("points")
+        assert len(points.split()) == 5 and "NaN" not in points
+        assert bool(i) or points == reference
+        charts.add(points)
+        assert page.evaluate(
+            """async i=>{
+         const {cars,garageStats}=await import('./physics.mjs'),s=garageStats(cars[i]);
+         const text=id=>document.getElementById(id).textContent;
+         return text('statSpeed')===s.reverseKph.toFixed(1)+' km/h'
+          &&text('statRadius')===s.radiusM.toFixed(2)+' m'
+          &&text('statBrake')==='≈'+s.stoppingCm.toFixed(1)+' cm'
+          &&text('statWidth')===s.widthM.toFixed(2)+' m'
+          &&text('statLength')===s.lengthM.toFixed(2)+' m';
+        }""",
+            i,
+        )
+    assert len(charts) == 10
+    swipe(-65)
+    assert stats()["previewCar"] == 0
+    assert stats()["selected"] == 0 and stats()["owned"] == [0]
+    page.locator("#vehicleChart").tap()
+    assert not page.locator("#statSpeed").is_visible()
+    tap("exitStudio")
+    tap("trackPicker")
+    page.locator("#stageJump").fill("3")
+    tap("jumpTo")
+    tap("trackConfirm")
+    tap("inspectCar")
+    assert page.locator("#carNext").is_disabled() and not page.locator("[data-car]:visible").count()
+    assert not page.locator("#radarReference").get_attribute("points")
+    audit("truck")
+    tap("statsToggle")
+    audit("tractor")
+    # V14-compatible non-default records. This context is isolated from any player.
+    page.evaluate(
+        """()=>{
+       for(const [key,value] of Object.entries({
+        'dao-parking-v1':{coins:8200,selected:2,owned:[0,2,3],wins:9,
+          stages:[['0',731],['4',672],['50001',940],['736525999999',812]]},
+        'dao-ui-v6':{mode:'touch',level:4,view:2,viewManual:true},
+        'dao-drive-v1':{gain:.85,steer:.73,speed:.66,duration:2.1,profile:'zh'}
+       }))localStorage.setItem('ddd-stop:v1:'+key,JSON.stringify({format:'ddd-stop',version:1,key,value}));
+    }"""
+    )
+
+    def reload_garage():
+        page.reload()
+        page.wait_for_function("()=>window.__parkingStatus?.().drawCalls>0")
+        st = stats()
+        assert st["stage"] == "5" and st["best"] == 672 and st["cleared"] == 4
+        assert st["cfg"]["duration"] == 2.1 and st["locale"] == ("en" if english else "zh")
+        return st
+
+    assert reload_garage()["selected"] == 2
+    page.locator('[data-car="4"]').tap()
+    tap("startGame")
+    page.wait_for_function("()=>__parkingStatus().running")
+    assert stats()["trial"] and stats()["carIndex"] == 4
+    tap("home")
+    old = reload_garage()
+    assert old["selected"] == 2 and old["coins"] == 8200 and old["owned"] == [0, 2, 3]
+    page.locator('[data-car="4"]').tap()
+    tap("carSelect")
+    new = reload_garage()
+    assert new["selected"] == 4 and new["coins"] == 7940 and sorted(new["owned"]) == [0, 2, 3, 4]
+    assert page.locator("#carSelect").is_disabled()
+    assert page.evaluate("""()=>JSON.parse(localStorage.getItem('ddd-stop:v1:dao-parking-v1')).value.stages""")[
+        -1
+    ] == ["736525999999", 812]
+    page.close()
+    print(
+        json.dumps(
+            dict(
+                english=english,
+                charts=len(charts),
+                layouts=checked,
+                issues=len(failures),
+                sample=failures[:4],
+                errors=errors,
+            )
+        ),
+        flush=True,
+    )
+    return failures, errors
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cpu", type=int, choices=[1, 2, 4, 6], default=1)
     parser.add_argument("--all", action="store_true", help="Visit all seven venue types")
     parser.add_argument("--layout", action="store_true", help="Check 24 sizes, three views and two input methods")
+    parser.add_argument("--garage", action="store_true", help="Check carousel, radar, trial, purchase and reload")
     parser.add_argument("--panels", action="store_true", help="Check menus, dialogs and controls in 24 viewports")
     parser.add_argument("--english", action="store_true", help="Switch the layout test to English")
     args = parser.parse_args()
@@ -325,7 +571,10 @@ def main():
             browser = pw.chromium.launch(headless=True, args=flags)
             try:
                 url = f"http://127.0.0.1:{server.server_port}/"
-                if args.panels:
+                if args.garage:
+                    failures, errors = check_garage(browser, url, args.english)
+                    assert not failures and not errors
+                elif args.panels:
                     failures, errors = check_panels(browser, url, args.english)
                     assert not failures and not errors
                 elif args.layout:

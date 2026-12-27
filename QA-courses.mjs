@@ -19,33 +19,41 @@ const examples=[...Array.from({length:count},(_,i)=>i),...also];
 const seeds=new Map(),types=new Set(),themes=new Set(),venues=new Set();
 const fingerprint=l=>JSON.stringify([l.start,l.obstacles,l.side,l.lane,l.tol,l.park,l.align,l.theme,l.ramp]);
 const first=examples.slice(0,40).map(i=>JSON.stringify(stageAt(i)));
+let spawnChecks=0;
 for(const i of examples){
  const l=stageAt(i);
  types.add(l.type);themes.add(l.theme);venues.add(l.scene);
  assert.equal(l.id,numberOf(i));assert.ok(Object.isFrozen(l.start));
- const token=fingerprint(l);
- assert.equal(seeds.has(token),false,'duplicate #'+l.id+' #'+seeds.get(token));seeds.set(token,l.id);
- const s=state(i,1);s.dist=clearance(s);
- assert.ok(!guideBlocked(s,s.guide.x,s.guide.z),'guide blocked '+l.id);
+ const stageSignature=fingerprint(l);
+ assert.equal(seeds.has(stageSignature),false,'duplicate #'+l.id+' #'+seeds.get(stageSignature));seeds.set(stageSignature,l.id);
  assert.ok(l.path.every(leg=>leg[0]>0));
- assert.ok(s.dist>4&&l.side<10&&l.tol>.38&&l.align>.10);
- const rects=[...boxes(s),...l.obstacles];
- for(let n=0;n<rects.length;n++){
-  const b=rects[n];
-  assert.ok(deckCorners(l,b).every(v=>Math.abs(v.x)<l.side-.06&&v.z>0&&v.z<roadEnd(l)-.30),l.id+' outside');
-  if(l.ramp){
-   const z=l.ramp.flat+l.ramp.ease;
-   const a=surface(l,0,z),c=surface(l,0,z+2*Math.PI*l.ramp.radius);
-   assert.ok(Math.hypot(a.x-c.x,a.z-c.z)<1e-7&&c.y-a.y>4);
-   assert.ok(altitude(l,l.start.z)>3.8);
+ assert.ok(l.side<10&&l.tol>.38&&l.align>.10);
+ const onDeck=b=>deckCorners(l,b).every(v=>Math.abs(v.x)<l.side-.06&&v.z>0&&v.z<roadEnd(l)-.30);
+ if(l.ramp){
+  const z=l.ramp.flat+l.ramp.ease;
+  const a=surface(l,0,z),c=surface(l,0,z+2*Math.PI*l.ramp.radius);
+  assert.ok(Math.hypot(a.x-c.x,a.z-c.z)<1e-7&&c.y-a.y>4);
+  assert.ok(altitude(l,l.start.z)>3.8);
+ }
+ for(const [n,b] of l.obstacles.entries()){
+  assert.ok(onDeck(b),l.id+' obstacle outside');
+  for(const next of l.obstacles.slice(n+1))assert.ok(!overlap(b,next),l.id+' obstacle intersection');
+ }
+ for(const car of l.truck?[0]:cars.keys()){
+  const s=state(i,car),label=l.id+' car '+car;
+  assert.ok(!guideBlocked(s,s.guide.x,s.guide.z),'guide blocked '+label);
+  assert.ok(clearance(s)>4,'spawn depth '+label);
+  // Cab and trailer may overlap one another at the articulation.
+  for(const body of boxes(s)){
+   assert.ok(onDeck(body),label+' outside');
+   for(const other of l.obstacles)assert.ok(!overlap(body,other),label+' intersection at spawn');
   }
-  if(l.truck&&n===0)continue; // articulation between cab and trailer
-  for(const next of rects.slice(n+1))assert.ok(!overlap(b,next),l.id+' intersection at spawn');
+  spawnChecks++;
  }
 }
 assert.deepEqual(examples.slice(0,40).map(i=>JSON.stringify(stageAt(i))),first);
 if(count>=32){assert.equal(types.size,9);assert.equal(venues.size,7);}
-console.log('Stable, distinct and clear at spawn:',seeds.size,'types',types.size,'themes',themes.size,'venues',venues.size);
+console.log('Stable, distinct and clear at spawn:',seeds.size,'types',types.size,'themes',themes.size,'venues',venues.size,'vehicle starts',spawnChecks);
 // Follow the generated exit in reverse through the real physics. The driver
 // only sets direction and power. It never teleports the car or edits a pose.
 function solve(i,car,hz){

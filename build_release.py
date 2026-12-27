@@ -9,7 +9,7 @@ import re
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / 'dist'
-NAME = '倒倒倒停-V14'
+NAME = '倒倒倒停-V15'
 LIMIT = 10_000_000
 
 def source(path):
@@ -19,7 +19,11 @@ def packed(data):
     return json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('<',r'\u003c')
 
 def encoded(path):
-    return b64encode(path.read_bytes()).decode('ascii')
+    data=path.read_bytes()
+    if path.suffix=='.svg':
+        # Match text modules across Git LF and Windows CRLF checkouts.
+        data=data.replace(b'\r\n',b'\n')
+    return b64encode(data).decode('ascii')
 
 def build():
     runtime = {p.relative_to(DIST).as_posix():p for p in sorted(DIST.rglob('*')) if p.is_file()}
@@ -90,15 +94,16 @@ import('parking/main.mjs').catch(err=>{
         raise ValueError('Game must be smaller than 10,000,000 bytes')
     target=ROOT/(NAME+'.html')
     target.write_bytes(data)
-    note="""《倒倒倒！停！》 V14
+    note="""《倒倒倒！停！》 V15
 请先解压，再双击同目录的 HTML，用新版 Chrome 或 Edge 打开。游戏资源均已内置。
 首次进入可试听口令或直接用触控。默认中文，点 English 可切换界面和内置口令。
-中文口令为「往左、往右、倒、前进、停」，「挺」也能刹车。英文为 left、right、back、forward、stop。无需先录制声音。
-动作会一直保持到下一条有效口令。左右转使用当前挡位，倒车或前进会回正方向。音量决定速度和转角。
+中文口令为「左、右、倒、前进、停」，「挺」也能刹车。英文为 left、right、back、forward、stop。无需先录制声音。
+动作默认持续 1 秒，设置可调 0.4 至 3 秒。新口令立即接替，重复口令会重新计时。左右转使用当前挡位，倒车或前进会回正方向。音量决定速度和转角。
 说「停」或点「刹车」立即开始减速。留出刹车距离。可以在设置中调整音量增益、转向和速度。
 在大厅选关可直接输入关号。第 2 关为地库，第 4 关为窄径，第 5 关为高层，第 6 关为螺旋坡道。
 坡道先按提示方向转入弯，再保持倒车下坡，到平层对准目标。反向转或刹车可以解除循弯辅助。
-查看绯红跑车时，在第 1 关大厅点红色色块，选「赏车」。左右拖动旋转，上下改变高度，滚轮、双指或滑杆缩放。
+横滑车名或缩略图循环选车，点车名进入赏车。左右拖动车身旋转，上下改变高度，滚轮、双指或滑杆缩放。
+点「参数」看详细数值。黄线表示预览车，青色虚线表示已装备车。制动距离按 7.2 km/h 直线倒车估算。
 点顶部五个角度切换视角，点太阳或月亮切换光线。也可以按数字键 1 到 5 和字母 L。退出赏车会恢复关卡环境。
 回到大厅，选「触控」和「免费试驾」就能上路。试驾可以评分，不扣积分，也不写入正式纪录。
 选择「触控」即可直接玩。方向键 ↓ 倒车，↑ 前进，← → 转向，松开刹车。C 切换视角，R 重新开始。
@@ -108,9 +113,10 @@ import('parking/main.mjs').catch(err=>{
 如果浏览器禁止本地文件访问麦克风，请尝试触控或从本机 HTTP 服务打开文件。
 
 Open the HTML in a modern browser and select English. No recording or account is required.
-Say left, right, back, forward or stop. A command stays active until the next one.
+Say left, right, back, forward or stop. Each action lasts 1 second by default (adjustable from 0.4 to 3 seconds). Repeat to restart the timer or give a new command to switch.
 Speak louder for sharper turns and higher speed. Say stop or tap Brake to start slowing down.
 When driving with touch or arrow keys, release to brake.
+Swipe the name or thumbnails to change cars. Tap the name to inspect a car, then Specs for values. The dashed line shows your equipped car.
 Enter any stage number. On a spiral ramp, steer as marked, then keep reversing until the landing.
 Stop close to the wall in reverse for 1.3 seconds.
 """
@@ -127,7 +133,7 @@ Stop close to the wall in reverse for 1.3 seconds.
         raise ValueError('Download exceeds the size limit')
     info={'dist':size,'files':len(runtime),'standalone':len(data),'archive':archive.stat().st_size,'unpacked':extracted,'limitExclusive':LIMIT,
           'sha256':{p.name:sha256(p.read_bytes()).hexdigest() for p in (target,archive)}}
-    (ROOT/'docs'/'release-v14.json').write_text(json.dumps(info,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    (ROOT/'docs'/'release-v15.json').write_text(json.dumps(info,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(json.dumps(info,ensure_ascii=False,indent=2))
 
 if __name__=='__main__':

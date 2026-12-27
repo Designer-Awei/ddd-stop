@@ -13,9 +13,9 @@ export function showroomFrame(bounds,width,height,studio=null) {
   const layout=showroomLayout(width,height);
   if(studio){
     layout.centerX=.5;
-    layout.centerY=layout.portrait?layout.centerY:.505;
-    layout.topY=layout.portrait?.235:.175;
-    layout.bottomY=layout.portrait?layout.bottomY:.818;
+    layout.centerY=layout.portrait?(layout.aspect<.65?.407:.439):.465;
+    layout.topY=layout.portrait?.212:.15;
+    layout.bottomY=layout.portrait?(layout.aspect<.65?.558:.622):.757;
     layout.elevation+=Math.max(-4,Math.min(13,studio.tilt||0))*Math.PI/180;
   }
   const {aspect,halfWidth,centerY,topY,bottomY,elevation,fov}=layout;

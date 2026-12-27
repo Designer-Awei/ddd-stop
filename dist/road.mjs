@@ -1,6 +1,9 @@
 // Local coordinates on a deck. z measures metres along the reference line
 // from the stop wall, x is the cross-track offset and h the relative yaw.
 // Keeping z unwrapped distinguishes different storeys at the same world X/Z.
+// Effective lengths of the game's steering model in metres. The rendering
+// meshes have independent axle positions, so use the model for comparisons.
+export const steeringBase=truck=>truck?2.35:2.64;
 export const roadEnd=level=>level.ramp?.end??(level.truck?24:15);
 export function roadYaw(level,z){
  const r=level.ramp;
@@ -56,7 +59,7 @@ export function rollAlong(s,travel,steer){
  const r=s.level.ramp;
  const k=s.z>r.flat?r.k:0,grade=roadGrade(s.level,s.z);
  const scale=Math.max(.2,Math.hypot(1-k*s.x,grade));
- const dh=travel*Math.tan(steer)/2.64;
+ const dh=travel*Math.tan(steer)/steeringBase(false);
  const mid=s.h+.5*(dh+k*travel*Math.cos(s.h)/scale);
  const z=s.z-travel*Math.cos(mid)/scale;
  s.x-=travel*Math.sin(mid);
@@ -81,5 +84,5 @@ export function bendSteering(s,dir,steerTarget,driving,assist){
  if(!s.bend||!driving)return steerTarget;
  const k=onRamp?r.k:0;
  const desired=-k*Math.cos(s.h)/Math.max(.3,1-k*s.x)+.14*s.x-.86*s.h;
- return Math.max(-s.car.steer,Math.min(s.car.steer,Math.atan(2.64*desired)));
+ return Math.max(-s.car.steer,Math.min(s.car.steer,Math.atan(steeringBase(false)*desired)));
 }

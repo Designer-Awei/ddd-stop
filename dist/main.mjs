@@ -4,7 +4,7 @@ import {tr,locale,bindLabels,setLocale} from './i18n.mjs';
 import {walkGuide,aimAtBay} from './guide.mjs';
 import {ParkingRender} from './render.mjs';
 import {stageAt,advance,stageIndex,stageLabel,compactLabel,numberOf,parseStageNumber} from './courses.mjs';
-import {cars,state,clearance,boxes,step,clamp,score,isParked} from './physics.mjs';
+import {cars,truckSpec,garageStats,brakingDistance,state,clearance,boxes,step,clamp,score,isParked} from './physics.mjs';
 import {COMMANDS,feature,train,validModel,loadModel,Segmenter,RealtimeVoice,PersonalDecisions} from './voice.mjs';
 import {VoiceMotion,tuning,defaults,response,readout,powerFromRms} from './voice-drive.mjs';
 import {PackVoice,words,commandIds as ids} from './command-pack.mjs';
@@ -419,6 +419,48 @@ function updateCoins(){
  $('dailyReward').textContent=progress.daily===d.date?tr('已完成'):'+80 R';
  $('dailyLobby').title=tr('今日挑战 · ')+tr(stageAt(d.level).name)+' · '+d.target+tr(' 分');
 }
+// A common scale for the whole garage, including the articulated stage vehicle.
+// Small dimensions, tighter turns and shorter stops score further out. Keep a
+// visible hub for the minimum so the outline never degenerates to a line.
+const specRows=[...cars,truckSpec].map(garageStats);
+const axes=['reverseKph','radiusM','stoppingCm','lengthM','widthM'].map((key,i)=>{
+ const values=specRows.map(row=>row[key]);
+ const angle=i*Math.PI*.4;
+ return {key,x:Math.sin(angle),y:-Math.cos(angle),min:Math.min(...values),max:Math.max(...values)};
+});
+const radarPoints=row=>axes.map(({key,x,y,min,max},i)=>{
+ const t=typeof row==='number'?row:(row[key]-min)/(max-min||1);
+ const r=60*(typeof row==='number'?t:.18+.82*(i===0?t:1-t));
+ return [(64+x*r).toFixed(2),(65+y*r).toFixed(2)].join(',');
+});
+const outlines=specRows.map(radarPoints);
+$('radarGrid').innerHTML=[1,.75,.5,.25].map(r=>'<polygon points="'+radarPoints(r).join(' ')+'"/>').join('')
+ +'<path d="'+radarPoints(1).map(pt=>'M64,65L'+pt).join('')+'"/>';
+function drawRadar(truck){
+ const id=truck?cars.length:viewedCar,row=specRows[id],a=outlines[id];
+ const compare=!truck&&id!==progress.selected;
+ $('radarFill').setAttribute('points',a.join(' '));
+ $('radarReference').setAttribute('points',compare?outlines[progress.selected].join(' '):'');
+ $('compareKey').hidden=!compare;
+ $('radarDots').innerHTML=a.map(pt=>{
+  const [x,y]=pt.split(',');
+  return '<circle cx="'+x+'" cy="'+y+'" r="2.45"/>';
+ }).join('');
+ $('radiusName').textContent=tr(truck?'车头半径':'转弯半径');
+ const rows=[
+  ['statSpeed','倒车极速',row.reverseKph.toFixed(1),' km/h'],
+  ['statRadius',truck?'车头半径':'转弯半径',row.radiusM.toFixed(2),' m'],
+  ['statBrake','制动距离','≈'+row.stoppingCm.toFixed(1),' cm'],
+  ['statLength','车长',row.lengthM.toFixed(2),' m'],
+  ['statWidth','车宽',row.widthM.toFixed(2),' m']
+ ];
+ for(const [id,,value,unit] of rows)$(id).innerHTML=value+'<small>'+unit+'</small>';
+ const label=rows.map(([,k,n,u])=>tr(k)+' '+n+u).join(' · ');
+ const note=tr('从 7.2 km/h 制动至停稳。外圈表示倒车更快、转弯半径更小、制动更短或车身更短窄。');
+ $('vehicleChart').setAttribute('aria-label',label+tr('。')+' '+note+(compare?' '+tr('虚线对比')+tr(cars[progress.selected].name):''));
+ $('vehicleChart').title=note;
+}
+
 function updateCarPanel(){
  const l=stageAt(level),truck=l.truck,c=cars[viewedCar],owned=progress.owned.includes(viewedCar),selected=progress.selected===viewedCar;
  document.body.dataset.theme=studioTheme??l.theme;$('lobbyUI').dataset.truck=String(truck);
@@ -432,15 +474,8 @@ function updateCarPanel(){
  $('slogan').textContent=mode==='mic'?driveMotto():tr('按住就走，松开刹车。');
  $('garageIndex').textContent=truck?'T':two(viewedCar+1);
  $('carName').textContent=truck?tr('专用半挂车'):tr(c.name);
- $('carSpec').textContent=truck?tr('铰接运输 · 固定车型'):tr(c.desc);
- $('carFlag').textContent=truck?tr('关卡指定'):selected?tr('已装备'):owned?tr('已拥有'):tr('未解锁');
- $('carFlag').style.color=truck||owned?'#84f4ca':'#ffcd50';
- $('statSpeed').textContent=((truck?2.25:c.speed)*3.6).toFixed(1)+' km/h';
- $('statBrake').textContent=(truck?5.2:c.brake).toFixed(1)+' m/s²';
- $('statSteer').textContent=Math.round((truck?.52:c.steer)*180/Math.PI)+'°';
- const focusedCar=document.activeElement?.closest('[data-car]')?.dataset.car;
- $('carSlots').innerHTML=cars.map((v,i)=>`<button class="car-slot ${!truck&&i===viewedCar?'active':''}" data-car="${i}" title="${tr(v.name)} · ${progress.owned.includes(i)?tr('已拥有'):v.price+' R'}" aria-pressed="${!truck&&i===viewedCar}" aria-label="${tr(v.name)}${progress.owned.includes(i)?tr(' 已拥有'):tr(' 未解锁')}" ${truck?'disabled':''}><i class="swatch" style="background:#${v.color.toString(16).padStart(6,'0')}"></i>${progress.owned.includes(i)?'':'<span class="lock" aria-hidden="true"><svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="8" height="6" rx="1.4"/><path d="M4 5V3a2 2 0 1 1 4 0v2"/></svg></span>'}</button>`).join('');
- if(focusedCar!==undefined&&!truck)$('carSlots').querySelector('[data-car="'+focusedCar+'"]')?.focus({preventScroll:true});
+ drawRadar(truck);
+ drawCarousel(truck);
  $('carPrev').disabled=$('carNext').disabled=!!truck;
  let btn=$('carSelect');
  btn.textContent=truck?tr('本关固定车型'):selected?tr('已装备'):owned?tr('装备此车'):progress.coins>=c.price?tr('解锁并装备 · ')+c.price+' R':tr('还差 ')+(c.price-progress.coins)+tr(' R 解锁');
@@ -460,12 +495,88 @@ function stageBrief(l){
  if(mode==='touch')return tr(l.desc).replace('低声','轻按').replace('小声','轻按');
  return tr(l.desc);
 }
-function previewCar(i){
- if(stageAt(level).truck||starting)return;
- viewedCar=(i+cars.length)%cars.length;document.querySelector('.drag-hint').classList.add('used');updateCarPanel();
- if(renderer)renderer.showroomDirty=true;
- if(!reduced())$('view').animate([{transform:'translateX(9px)'},{transform:'translateX(0)'}],{duration:255,easing:'cubic-bezier(.16,.8,.3,1)'});
+// Five interactive positions, plus two inert neighbours at each end for
+// the slide. Only the selected vehicle ever needs a live 3D render.
+const wrapCar=i=>(i%cars.length+cars.length)%cars.length;
+const strip=$('carSlots'),dock=strip.closest('.car-dock');
+let swipe=null,slide=null;
+function drawCarousel(truck){
+ const refocus=strip.contains(document.activeElement);
+ if(truck){strip.replaceChildren();return;}
+ // Keep the original touch target connected through touchend.
+ if(!strip.childElementCount){
+  for(let n=-4;n<=4;n++){
+   const buffer=Math.abs(n)>2,node=document.createElement(buffer?'span':'button');
+   node.className=buffer?'carousel-buffer':'car-slot';
+   if(buffer)node.setAttribute('aria-hidden','true');
+   else node.setAttribute('aria-pressed',String(n===0));
+   node.innerHTML='<i class="car-mini" aria-hidden="true"></i>';
+   strip.append(node);
+  }
+ }
+ Array.from(strip.children).forEach((node,n)=>{
+  const i=wrapCar(viewedCar+n-4),v=cars[i],owned=progress.owned.includes(i);
+  node.firstElementChild.style.setProperty('--pos',i*100/(cars.length-1)+'%');
+  if(node.tagName!=='BUTTON')return;
+  const status=progress.selected===i?tr('已装备'):owned?tr('已拥有'):tr('未解锁')+' · '+v.price+' R';
+  node.dataset.car=i;
+  node.title=tr(v.name)+' · '+status;
+  node.setAttribute('aria-label',node.title);
+ });
+ if(refocus)strip.querySelector('[aria-pressed=true]').focus({preventScroll:true});
 }
+function settleStrip(dx){
+ strip.style.transform='';
+ slide?.cancel();
+ if(!reduced()&&Math.abs(dx)>.5){
+  slide=strip.animate([{transform:'translateX('+dx+'px)'},{transform:'none'}],{duration:215,easing:'cubic-bezier(.21,.78,.19,1)'});
+ }
+}
+function previewCar(i,drag=0){
+ if(stageAt(level).truck||starting)return;
+ const next=wrapCar(i),step=wrapCar(next-viewedCar+cars.length/2)-cars.length/2;
+ const distance=step*strip.clientWidth/5+drag;
+ if(step){
+  viewedCar=next;
+  document.querySelector('.drag-hint').classList.add('used');
+  updateCarPanel();
+  if(renderer)renderer.showroomDirty=true;
+ }
+ settleStrip(distance);
+}
+// The name and thumbnails share a gesture area. Keep the 3D model for
+// orbit/pinch, and never start a gesture on the purchase or zoom controls.
+dock.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary||e.button!==0||starting||stageAt(level).truck||!e.target.closest('.garage-strip,.car-title'))return;
+ swipe={id:e.pointerId,x:e.clientX,y:e.clientY,pitch:strip.clientWidth/5,dx:0,drag:false};
+});
+dock.addEventListener('pointermove',e=>{
+ if(!swipe||e.pointerId!==swipe.id)return;
+ const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;
+ if(!swipe.drag){
+  if(Math.max(Math.abs(dx),Math.abs(dy))<7)return;
+  if(Math.abs(dy)>Math.abs(dx)){swipe=null;dock.setPointerCapture(e.pointerId);return;}
+  swipe.drag=true;slide?.cancel();dock.setPointerCapture(e.pointerId);
+ }
+ swipe.dx=clamp(dx,-2*swipe.pitch,2*swipe.pitch);
+ strip.style.transform='translateX('+swipe.dx+'px)';
+});
+dock.addEventListener('touchmove',e=>{
+ if(swipe?.drag&&e.cancelable)e.preventDefault();
+},{passive:false});
+function finishSwipe(e){
+ // A touch begins with implicit capture on the tapped button. Ignore
+ // its bubbling release as control passes to the dock for swiping.
+ if(e.type==='lostpointercapture'&&e.target!==dock)return;
+ if(!swipe||e.pointerId!==swipe.id)return;
+ const {drag,dx,pitch}=swipe;swipe=null;
+ if(!drag)return;
+ const shift=e.type==='pointerup'&&Math.abs(dx)>=Math.max(14,pitch*.3)?
+  Math.sign(dx)*Math.max(1,Math.round(Math.abs(dx)/pitch)):0;
+ if(shift)previewCar(viewedCar-shift,dx);
+ else settleStrip(dx);
+}
+for(const evt of ['pointerup','pointercancel','lostpointercapture'])dock.addEventListener(evt,finishSwipe);
 function selectLobbyLevel(i){
  if(starting)return;
  level=stageIndex(i);
@@ -486,6 +597,7 @@ function setZoom(z){
 function inspectCar(open){
  if(uiScreen!=='lobby'||modalType||settingsOpen||trackOrigin!==null||starting)return;
  inspecting=open;document.body.dataset.inspect=String(open);
+ if(!open)showStats(false);
  studioLight(open?stageAt(level).theme:null);
  releaseTurntable();setElevation(0);markView();
  turntable(false);setZoom(1);document.querySelector('.drag-hint').classList.add('used');
@@ -660,7 +772,16 @@ $('cameraFollow').onclick=()=>setView(2);
 $('cameraOutside').onclick=()=>setView(0);$('cameraDriver').onclick=()=>setView(1);$('challenges').onclick=challengePanel;$('levelSteps').onclick=e=>{let i=e.target.closest('[data-level]')?.dataset.level;if(i!==undefined)showLevel(stageIndex(i));};
 $('gameMic').onclick=enableMic;$('gameInput').onclick=async()=>{if(mode==='mic'){setMode('touch');notify(tr('触控模式'));}else{setMode('mic');if(!micStream)await enableMic();if(!micStream){setMode('touch');notify(tr('麦克风不可用，仍使用触控'));}}};
 $('carPrev').onclick=()=>previewCar(viewedCar-1);$('carNext').onclick=()=>previewCar(viewedCar+1);
-$('carSlots').onclick=e=>{let i=e.target.closest('[data-car]')?.dataset.car;if(i!==undefined&&!stageAt(level).truck)previewCar(+i);};
+$('carSlots').onclick=e=>{
+ const item=e.target.closest('[data-car]');
+ if(item)previewCar(+item.dataset.car);
+};
+function showStats(open){
+ $('vehicleChart').dataset.details=String(open);
+ $('statsToggle').setAttribute('aria-pressed',String(open));
+}
+$('statsToggle').onclick=()=>showStats($('vehicleChart').dataset.details!=='true');
+$('vehicleChart').onclick=$('statsToggle').onclick;
 $('carSelect').onclick=()=>{let c=cars[viewedCar];if(stageAt(level).truck)return;if(!progress.owned.includes(viewedCar)){if(progress.coins<c.price)return;progress.coins-=c.price;progress.owned.push(viewedCar);}progress.selected=viewedCar;save();updateCoins();updateCarPanel();notify(tr('已装备 ')+tr(c.name),1000);};
 $('dailyLobby').onclick=()=>{selectLobbyLevel(daily().level);notify(tr('已选择今日挑战'),1100);};
 $('startGame').onclick=enterFromLobby;
@@ -752,7 +873,7 @@ function refreshHud(a=s){
  const d=Math.max(0,a.dist??s.dist),pose=a===s?s:{...s,...a,t:a.th??s.t};
  const g=replay?a.gear:gear,dir=replay?(a.command==='left'?-1:a.command==='right'?1:0):s.bendExit?0:s.bend?Math.sign(s.level.ramp.k):manualDir||keyDir||voiceDir;
  const behind=d<=s.level.tol,closing=a.v>.02&&g==='R';
- const braking=closing?a.v*a.v/(2*(s.level.truck?5.2:s.car.brake)):0;
+ const braking=closing?brakingDistance(s.level.truck?truckSpec:s.car,a.v):0;
  const danger=closing&&d<=braking+.04;
  const speed=Math.abs(a.v)*3.6;
  $('distance').textContent=d>=1?d.toFixed(2):d<.1&&d>0?(d*100).toFixed(1):Math.round(d*100);
@@ -844,7 +965,7 @@ function updateSoundUI(now){
  const q=readout(stopped?0:strength,cfg,car,truck);
  $('demoTurn').textContent=q.angle+'°';
  $('demoSpeed').textContent=q.speed.toFixed(1)+' km/h';
- $('demoBrake').textContent=Math.ceil(100*(q.speed/3.6)**2/(2*(truck?5.2:car.brake)))+' cm';
+ $('demoBrake').textContent=Math.ceil(100*brakingDistance(truck?truckSpec:car,q.speed/3.6))+' cm';
 }
 function releaseMix(){
  if(!$('mixHere')||$('tuningHome').contains($('tuning')))return;
@@ -1004,7 +1125,7 @@ function finishTips(win){
  if(s.level.ramp&&s.hit.includes('护栏'))return tr('在弯道入口按提示转向。保持倒车即可循弯，平层再回正。');
  if(s.hit.includes('护栏'))return tr('先向前调直，再让车厢尾部对准卸货口。');
  if(s.hit.includes('豪车')||s.hit.includes('侧墙'))return tr('切到跟车视角，先挂 D 挡调整横向位置。');
- const d=Math.max(1,Math.ceil(100*s.impactSpeed*s.impactSpeed/(2*(s.level.truck?5.2:s.car.brake))));
+ const d=Math.max(1,Math.ceil(100*brakingDistance(s.level.truck?truckSpec:s.car,s.impactSpeed)));
  return (mode==='touch'?tr('松开油门'):stopHint())+tr('后还会滑行。按刚才的速度，至少要留 ')+d+tr(' cm。');
 }
 function repaintReview(){

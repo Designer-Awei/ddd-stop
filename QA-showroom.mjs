@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import * as T from './dist/vendor/three.module.min.js';
+import {cars} from './dist/physics.mjs';
 import {ParkingRender} from './dist/render.mjs';
 import {fitShowroomCamera} from './dist/showroom.mjs';
 
@@ -18,7 +19,8 @@ let renderCount=0;
 render.renderer={shadowMap:{needsUpdate:false},setRenderTarget(t){assert.equal(t,null)},render(scene,cam){scene.updateMatrixWorld(true);cam.updateMatrixWorld(true);renderCount++;}};
 render.setupShowroom();
 const yAxis=new T.Vector3(0,1,0);
-const showrooms=[-1,0,1,2,3];
+assert.equal(cars.length,10);
+const showrooms=[-1,...cars.keys()];
 const sizes=[[914,846],[1363,936],[804,360],[660,320],[844,390],[393,852],[320,568],[768,1024],[1920,1080],[2560,1440],[3840,2160],[1080,1080]];
 let checks=0,minRailMargin=1,minTopMargin=1,minBottomMargin=1,rayChecks=0;
 for(const index of showrooms){
@@ -78,11 +80,16 @@ for(const index of showrooms){
   }
  }
 }
-assert.equal(render.showroomModels.size,5);
+assert.equal(render.showroomModels.size,3);
+let released=0;
+const oldest=render.showroomModels.values().next().value;
+oldest.traverse(o=>o.geometry?.addEventListener('dispose',()=>released++));
 for(let i=0;i<20;i++){
- render.drawShowroom(showrooms[i%5],.016,4*Math.PI+i/7,true);
+ render.drawShowroom(showrooms[i%showrooms.length],.016,4*Math.PI+i/7,true);
+  assert.equal(render.showroomModels.size,3);
  assert.equal([...render.showroomModels.values()].filter(m=>m.visible).length,1);
 }
+assert.ok(released>0 && !oldest.parent);
 render.drawShowroom(0,.016,NaN,true);
 assert.ok(Number.isFinite(render.showroomAngle));
 const liveCount=renderCount;
@@ -92,4 +99,4 @@ assert.equal(renderCount,liveCount);
 render.contextLost=false;
 render.drawShowroom(0,.016,1,true);
 assert.ok(renderCount>liveCount);
-console.log(JSON.stringify({ok:true,models:5,viewports:sizes.length,anglesPerViewport:120,projectionChecks:checks,architectureRayChecks:rayChecks,minimumMarginsPercent:{rail:+(minRailMargin*100).toFixed(2),top:+(minTopMargin*100).toFixed(2),bottom:+(minBottomMargin*100).toFixed(2)},renderCalls:renderCount},null,2));
+console.log(JSON.stringify({ok:true,models:showrooms.length,resident:render.showroomModels.size,viewports:sizes.length,anglesPerViewport:120,projectionChecks:checks,architectureRayChecks:rayChecks,minimumMarginsPercent:{rail:+(minRailMargin*100).toFixed(2),top:+(minTopMargin*100).toFixed(2),bottom:+(minBottomMargin*100).toFixed(2)},renderCalls:renderCount},null,2));

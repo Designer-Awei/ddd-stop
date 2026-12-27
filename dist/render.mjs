@@ -53,9 +53,9 @@ function studioContactTexture(){
  let t=new THREE.CanvasTexture(c);t.userData.persistent=true;return t;
 }
 function line(p,a,b,width,m,y=.016){let dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);return box(p,width,.015,l,m,(a[0]+b[0])/2,y,(a[1]+b[1])/2,Math.atan2(dx,dz),false);}
-function disposeTree(g,showroom){
+function disposeTree(g,...retained){
  const live=new Set(),materials=new Set(),geometries=new Set();
- showroom?.traverse(o=>{if(o.material)live.add(o.material);});
+ for(const other of retained)other?.traverse(o=>{if(o.material)live.add(o.material);});
  g.traverse(o=>{
   if(!o.isMesh)return;
   geometries.add(o.geometry);
@@ -129,8 +129,10 @@ export class ParkingRender{
   this.showroomTheme=theme;this.showroomDirty=true;this.renderer.shadowMap.needsUpdate=true;
  }
  makeShowroomModel(carIndex){
-  let model=this.showroomModels.get(carIndex);
-  if(model)return model;
+  const cache=this.showroomModels,model=cache.get(carIndex);
+  if(model){
+   cache.delete(carIndex);cache.set(carIndex,model);return model;
+  }
   const content=new THREE.Group();
   if(carIndex<0){
     let t=makeTruck();t.tractor.position.z=2.92;t.trailer.position.z=-1.73;
@@ -161,7 +163,15 @@ export class ParkingRender{
     const pad=shape(g,new THREE.PlaneGeometry(pw,pl),tireContactMat,x,.008,z,-Math.PI/2,0,0,false);pad.receiveShadow=false;pad.renderOrder=1;
   }
   g.userData.showroomBounds=bounds;
-  g.visible=false;this.showroom.add(g);this.showroomModels.set(carIndex,g);return g;
+  g.visible=false;this.showroom.add(g);cache.set(carIndex,g);
+  // Keep the last two comparisons warm. Release older geometry and unique
+  // plate textures without disposing shared trim used by the live level.
+  if(cache.size>3){
+   const [key,oldest]=cache.entries().next().value;
+   cache.delete(key);oldest.removeFromParent();
+   disposeTree(oldest,this.showroom,this.parking);
+  }
+  return g;
  }
  drawShowroom(carIndex,dt,angle,dragging=false,theme=0){
   if(this.contextLost)return;

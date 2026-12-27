@@ -99,7 +99,7 @@ for(const id of ['停','挺','stop','STOP','停车','停下']){
 // Both gears, every garage car and the articulated truck. The first
 // physics slice decelerates, never swerves, and reaches zero without bounce.
 let brakes=0;
-for(const gear of ['R','D'])for(const [stage,index] of [[0,0],[0,1],[0,2],[0,3],[2,0]])for(const v of [-.38,-1.65,1.30,2.0]){
+for(const gear of ['R','D'])for(const [stage,index] of [...cars.map((_,i)=>[0,i]),[2,0]])for(const v of [-.38,-1.65,1.30,2.0]){
  const p=state(stage,index);p.gear=gear;p.v=v;p.steer=.3;
  const h=p.h,initial=clearance(p),cmd=say(m,'stop',t+=400,1,p);
  for(let i=0;i<60;i++){

@@ -54,3 +54,6 @@ precast-albedo.webp, precast-height.webp: Poly Haven concrete (https://polyhaven
 zinc-albedo.webp, zinc-height.webp: Poly Haven galvanized_sheet_metal (https://polyhaven.com/a/galvanized_sheet_metal); CC0 https://polyhaven.com/en/license
   Diffuse: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/galvanized_sheet_metal/galvanized_sheet_metal_diff_1k.jpg (MD5 950a70596ad2bce5d95fb5e63a68b873)
   Displacement: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/galvanized_sheet_metal/galvanized_sheet_metal_disp_1k.jpg (MD5 4555c4126ff7b897dcb4e881383ed896)
+
+V15 · Vehicle previews / 车辆预览
+fleet.webp contains ten transparent previews rendered from the game’s original vehicle meshes and showroom materials, in garage order. Each frame is 224 by 108 pixels.
