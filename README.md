@@ -1,22 +1,26 @@
-# 倒倒倒！停！ · V10
+# 倒倒倒！停！ · V11
 
-[在线试玩](https://reverse-stop-mic-parking.dapperglass16.chatgpt.site)（版本以实际部署为准）。固定种子程序化无限关卡的中英双语声控倒车小游戏。七类场地（滨海、地库、物流港、单向窄径、高层停车场、螺旋停车楼、午夜场），四款乘用车及半挂车。同一关号生成同一主要路线、障碍和场景。默认中文，可切换英文；声控支持转向角度、倒车速度、执行持续时间和灵敏度调节。
+[在线试玩](https://reverse-stop-mic-parking.dapperglass16.chatgpt.site) · [声控驾驶](docs/声控说明.md) · [V11 验收记录](docs/QA-V11.md)
 
-## 运行
-本地项目双击 启动游戏.cmd，或运行 Python HTTP 服务：python -m http.server 8765 --bind 127.0.0.1 --directory dist
-打开 http://localhost:8765/。直接托管 dist/ 可部署 H5；手机录音需 HTTPS / 宿主许可，浏览器支持 WebGL 2。触控或键盘方向键 ↓ 倒车、↑ 前进、← → 转向，C 切换视角，R 重试。声控默认内置普通话，英文可选；放轻声音、回正或安静以刹停车辆。
+在滨海、地库、物流港、单向窄径、高层停车场、螺旋停车楼和午夜场挑战倒车。关卡按固定种子和关号生成。同一关号对应相同的路线与障碍。默认中文，可切换英文。四款乘用车和半挂车各有不同的转向与制动特性。
 
-## V10 优化
-- 城市按固定种子生成街区与建筑，桥墩位于桥面中线下；上层遇到下层可行驶位置时使用核心筒悬臂。圆柱、柱帽、支座及连贯护栏；CC0 建筑表面扫描贴图。
-- 圆润低面数背景车辆、分层树冠、玻璃反射渐变；程序化批处理，无新增外部资源请求。
-- 版本化本地存档、旧档迁移、宿主失败提示与旧数据保护；保留超大关号的十进制字符串。各平台的存储适配层已做本地模拟验证，仍需要实际宿主与真机开发工具测试；不宣称已适配发布完整微信/抖音小游戏客户端、不自动云同步。
+## 开始游戏
 
-## 打包与测试
-执行 python -X utf8 build_release.py 生成 V10 HTML/ZIP，检查运行资源、单 HTML、压缩包及解压总量低于十进制 10 MB。可在本地断网浏览器运行。逐个运行根目录 QA*.mjs，详见 [V10 验收记录](docs/QA-V10.md) 与 [自动回归记录](docs/QA-direct-v10.json)。
+在项目根目录运行 `python -m http.server 8765 --bind 127.0.0.1 --directory dist`，打开 [本机试玩](http://localhost:8765/)。浏览器需支持 WebGL 2，使用麦克风需本机地址或 HTTPS 和设备授权。
 
-## 工程
-- dist/courses.mjs、dist/road.mjs：确定性关卡、道路坡度及螺旋高度。
-- dist/city.mjs、dist/buildings.mjs、dist/materials.mjs、dist/traffic.mjs：场景及材质。
-- dist/physics.mjs、dist/voice-drive.mjs：物理、语音转向及动作持续。
-- dist/save-store.mjs：版本化存档与宿主适配。
-- [素材来源](dist/assets/SOURCES.txt)、[Three.js 许可](dist/vendor/THREE-LICENSE.txt)。
+- 首次进入可试听五条口令，允许麦克风后先安静约 1 秒完成环境校准。试音时车辆静止。
+- 说「倒」「前进」「往左」或「往右」会持续执行，音量控制车速和转角。说「停」「挺」或点「刹车」立即开始减速，请预留滑行距离。英文口令为 back、forward、left、right 和 stop。
+- 触控按住行驶，松开刹车。方向键 ↓ 倒车、↑ 前进、← → 转向，C 切换视角，R 重试。挂 R 挡在目标区停稳 1.3 秒后得分。
+
+## 打包与复测
+
+运行 `python -X utf8 build_release.py` 生成单文件 HTML 和 ZIP，检查运行目录、HTML、ZIP 与解压总量均低于 10,000,000 字节。直接托管时只需发布 dist 目录。
+
+用 Node.js 运行根目录各 QA*.mjs。全量关卡检查运行 `node QA-courses.mjs 50000 1000`。安装 Python Playwright 和 Chromium 后可运行 `python QA-voice-browser.py`，可附加 `--file`、`--english`、`--mobile`。脚本使用内置合成示范和浏览器音频流，无需物理麦克风。
+
+## 项目结构
+
+- dist/courses.mjs、road.mjs 负责关卡生成和道路坡度。city.mjs、buildings.mjs、materials.mjs、traffic.mjs 负责场景和材质。
+- dist/command-pack.mjs、voice-worklet.mjs、voice.mjs 负责本地识别。voice-drive.mjs 保存当前驾驶动作，physics.mjs 计算车辆运动。
+- dist/save-store.mjs 负责版本化存档、旧档迁移和本机存储适配。微信、抖音和小红书只做过模拟接口测试，尚未在真实宿主验收。进度保存在当前设备。
+- [V10 场景与存档记录](docs/QA-V10.md) · [素材来源](dist/assets/SOURCES.txt) · [Three.js 许可](dist/vendor/THREE-LICENSE.txt)

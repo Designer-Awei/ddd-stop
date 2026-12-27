@@ -21,8 +21,8 @@ for this game using OpenAI image generation. Their art directions and prompts
 are recorded in the development package in docs/海岸背景制作.md.
 The club wordmark, vector UI icons and model details are drawn locally.
 
-V9 · Local speech controls / 本地口令
-Eight isolated demonstration words synthesized locally, trimmed, normalized
+V11 · Local speech controls / 本地口令
+Eleven demonstration pronunciations synthesized locally, trimmed, normalized
 and encoded as 16 kHz logarithmic PCM. Custom quantized command classifiers.
 No external TTS engine, upstream model or raw speech dataset is bundled.
 Speech synthesis sources used during development

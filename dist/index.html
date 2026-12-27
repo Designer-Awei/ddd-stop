@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111619"><title>倒倒倒！停！｜声控倒车</title><meta name="description" content="麦克风就是油门，想刹车就闭嘴。挑战毫米级停车！"><link rel="icon" href="assets/icon.svg" type="image/svg+xml"><link rel="preload" href="./assets/coast.webp" as="image"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="race.css"><link rel="stylesheet" href="drive.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111619"><title>倒倒倒！停！｜声控倒车</title><meta name="description" content="一句口令持续驾驶，喊停减速。挑战毫米级停车！"><link rel="icon" href="assets/icon.svg" type="image/svg+xml"><link rel="preload" href="./assets/coast.webp" as="image"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="race.css"><link rel="stylesheet" href="drive.css"></head>
 <body data-screen="lobby" data-mode="mic" data-theme="0">
 <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
@@ -41,8 +41,8 @@
   </div>
   <div class="goalbar match-only"><div class="goalTrack"><i id="goalfill"></i><div class="zone"></div></div><div><span id="nearTarget">S 级 · 极限贴墙</span><div id="rampCue" hidden><strong id="curveAdvice"></strong><span id="deckMeter"></span></div></div></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <div class="quietstrip match-only" id="quietstrip"><span id="quiettext">松开就是刹车</span><div class="quietprog"><i id="quietfill"></i></div></div>
-  <div id="replayHUD" class="replayHUD match-only" hidden><div class="replaytitle"><b>● 精彩回放</b><span id="replayclock">-2.00 s</span></div><canvas id="liveReplayGraph"></canvas><div class="replaylabels"><span>离墙距离</span><span id="graphThrottle">音量</span></div></div>
+  <div class="quietstrip match-only" id="quietstrip"><span id="quiettext">停稳后计分</span><div class="quietprog"><i id="quietfill"></i></div></div>
+  <div id="replayHUD" class="replayHUD match-only" hidden><div class="replaytitle"><b>● 精彩回放</b><span id="replayclock">-2.00 s</span></div><canvas id="liveReplayGraph"></canvas><div class="replaylabels"><span>离墙距离</span><span id="graphThrottle">油门力度</span></div></div>
   <div id="walkControls" class="walk-controls match-only">
     <div id="joystick" class="joystick" role="application" aria-label="拖动摇杆移动"><span class="joystick-rim"></span><i id="joystickKnob"></i><small>移动</small></div>
     <div class="walk-actions"><button id="faceCar" aria-label="朝向车位"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg><small>看车位</small></button><button id="jump" aria-label="跳跃"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 6 6-6 6 6"/></svg><small>跳跃</small></button></div>
@@ -52,7 +52,7 @@
 <header class="header lobby-only">
   <div class="brand">
     <img src="assets/wordmark.svg" data-logo-en="assets/wordmark-en.svg" alt="倒倒倒！停！" draggable="false">
-    <button class="motto" id="voiceEntry" aria-label="试说口令和声控调试"><svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg><span id="slogan">出声就走，闭嘴刹车。</span><strong>试口令</strong></button>
+    <button class="motto" id="voiceEntry" aria-label="试说口令和声控调试"><svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg><span id="slogan">说一次就走，喊停刹车。</span><strong>试口令</strong></button>
   </div>
   <nav class="right" aria-label="大厅功能">
     <span class="coin" aria-label="当前金币"><i>R</i><b id="coins">0</b></span>
@@ -140,16 +140,15 @@
   <header><div><div class="kicker">VOICE CONTROL</div><h2>声控设置</h2></div><button id="settingsClose" class="icon-btn" aria-label="关闭声控设置"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div id="tuningHome"><section id="tuning" aria-label="调试声控手感">
   <div class="language-choice"><label for="pack">口令语音包</label><select id="pack"><option value="zh">普通话</option><option value="en">English</option><option value="personal" hidden>个人普通话</option></select></div>
-  <button class="drawer-mic" id="mic"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg><span class="miccopy"><b id="mictext">开启麦克风</b><small id="micdesc">发声移动，闭嘴刹车</small></span></button>
+  <button class="drawer-mic" id="mic"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg><span class="miccopy"><b id="mictext">开启麦克风</b><small id="micdesc">说一次，持续行驶</small></span></button>
   <div class="vol"><div class="voltop"><span id="volstatus">等待开启</span><span id="volval">0%</span></div><canvas id="wave" width="540" height="100"></canvas><div class="voltrack"><i id="volfill"></i></div></div>
   <div class="micsettings" id="simulateRow"><label for="simulate">模拟音量</label><input id="simulate" type="range" min="0" max="100" value="50"><b id="simValue">50%</b></div>
-  <div class="tune-readout"><div><span>转向角度</span><b id="demoTurn">0°</b></div><div><span>直退速度</span><b id="demoSpeed">0 km/h</b></div><div><span>延续时间</span><b id="demoTime">0 s</b></div></div>
+  <div class="tune-readout"><div><span>转向角度</span><b id="demoTurn">0°</b></div><div><span>直退速度</span><b id="demoSpeed">0 km/h</b></div><div><span>制动距离</span><b id="demoBrake">0 cm</b></div></div>
   <div class="tune-title"><span>声音越大，转得越多、走得越快</span><button id="tuneReset">恢复默认</button></div>
-  <div class="micsettings"><label for="sensitivity">拾音灵敏度</label><input id="sensitivity" type="range" min="35" max="240" step="5" value="100"><b id="sensvalue">100%</b></div>
+  <div class="micsettings"><label for="sensitivity">音量增益</label><input id="sensitivity" type="range" min="35" max="240" step="5" value="100"><b id="sensvalue">100%</b></div>
   <div class="micsettings"><label for="turnPower">转向幅度</label><input id="turnPower" type="range" min="20" max="100" step="5" value="100"><b id="turnValue">100%</b></div>
   <div class="micsettings"><label for="drivePower">倒车速度</label><input id="drivePower" type="range" min="20" max="100" step="1" value="84"><b id="driveValue">84%</b></div>
-  <div class="micsettings"><label for="holdTime">转向延续</label><input id="holdTime" type="range" min="0" max="1600" step="50" value="900"><b id="holdValue">0.90 s</b></div>
-  <p class="caption2">滑杆设置上限。轻声小幅微调，大声多转一会儿。延续设为 0，停声即收。点「回正」可以立即打断。</p>
+  <p class="caption2">音量决定力度。换口令才换动作，刹车后仍会滑行一小段。 <strong id="stopCue"></strong></p>
   <div class="voicecommands"><button id="calibrate" class="cta secondary">环境校准</button><button id="enableSpeech" class="cta secondary">个人中文训练</button></div>
   <p id="speechstatus">内置普通话</p><p id="settingsFeedback" class="settings-feedback" aria-live="polite"></p>
   <p class="caption2">内置口令无需录制，识别不准时可选个人训练。声音在本机处理。</p>
@@ -163,19 +162,19 @@
 </header>
 <button id="skipReplay" class="match-only" hidden>跳过回放 <svg class="ico" aria-hidden="true"><use href="#i-next"/></svg></button>
 <div id="drivingHUD" class="driving-hud match-only">
-  <div class="gearrow" aria-label="行车挡位"><button id="gearR" class="gear active" aria-pressed="true"><b>R</b> 倒车</button><button id="gearD" class="gear" aria-pressed="false"><b>D</b> 前进</button><span id="gearHint" hidden>发声倒车</span></div>
+  <div class="gearrow" aria-label="行车挡位"><button id="gearR" class="gear active" aria-pressed="true"><b>R</b> 倒车</button><button id="gearD" class="gear" aria-pressed="false"><b>D</b> 前进</button><span id="gearHint" hidden>倒车挡</span></div>
   <div id="gameMicControls" class="game-mic-controls">
-    <div class="turn-timer" id="turnTimer" hidden><b id="heldLabel"></b><i id="heldProgress"></i></div>
+    <div class="drive-state" id="driveState" hidden><b id="driveLabel"></b><i id="driveStrength"></i></div>
     <button class="steer drive-key" data-dir="-1" aria-label="左微调"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg><small>左微调</small></button>
     <button id="gameMic" class="game-mic" aria-label="开关麦克风"><span class="mic-symbol"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4m-3 0h6"/></svg></span><strong id="gameMicText">麦克风</strong><div class="live-meter"><i id="gameVolFill"></i></div></button>
     <button class="steer drive-key" data-dir="1" aria-label="右微调"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg><small>右微调</small></button>
-    <button id="centerSteer" class="centersteer" aria-label="方向回正">回正</button>
+    <button id="centerSteer" class="centersteer" aria-label="刹车并回正">刹车</button>
   </div>
   <div id="touchControls" class="touch-controls" hidden>
     <div class="touchrow"><button class="drive steer" data-dir="-1"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg><small>往左</small></button><button id="gas" class="gas">倒！<small>按住移动</small></button><button class="drive steer" data-dir="1"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg><small>往右</small></button></div>
-    <div class="powerrow"><label for="power" aria-label="声音模拟力度">力度</label><input id="power" type="range" min="8" max="100" value="32"><b id="powertext">32%</b><button id="stopShout">喊停</button></div>
+    <div class="powerrow"><label for="power" aria-label="触控力度">力度</label><input id="power" type="range" min="8" max="100" value="32"><b id="powertext">32%</b><button id="stopShout">刹车</button></div>
   </div>
-  <div class="caption"><span id="hint">松开刹车</span><span class="record" id="record">REC · 00:00</span></div>
+  <div class="caption"><span id="hint">说「停」或「挺」刹车。</span><span class="record" id="record">REC · 00:00</span></div>
 </div>
 
 </main>

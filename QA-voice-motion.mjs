@@ -1,22 +1,70 @@
 import assert from 'node:assert/strict';
-import {VoiceMotion,tuning,response,readout} from './dist/voice-drive.mjs';
+import {VoiceMotion,tuning,response,readout,powerFromRms} from './dist/voice-drive.mjs';
 import {cars,state,step,clearance} from './dist/physics.mjs';
-const cfg=tuning({gain:1.1,steer:.9,speed:.8,hold:1000}),test=(amp,gear='R')=>{
- const m=new VoiceMotion();m.begin();m.sample(amp,0);m.commit('right',0,cfg);
- const g=state(0,0);g.dist=clearance(g);
- const frames=[];
- for(let t=20;t<=1400;t+=20){let out=m.drive({live:false,volume:0,direction:0},t,cfg,g);frames.push(out);step(g,.02,{...out,gear});}
- return {turn:frames.filter(x=>x.direction===1).length*20,frames};
-};
-const low=test(.25),high=test(.95);
-assert(high.turn>low.turn&&low.turn>200&&high.turn<=1000);
-assert(high.frames.at(-1).direction===0&&high.frames.at(-1).volume===0);
-const a=readout(.22,cfg,cars[0]),b=readout(.90,cfg,cars[0]);assert(a.angle<b.angle&&a.speed<b.speed&&a.hold<b.hold);
-const m=new VoiceMotion();m.begin();m.sample(.8,0);m.commit('right',0,cfg);
-assert.equal(m.drive({live:false,volume:0,direction:0},80,cfg).direction,1);
-m.begin();assert.equal(m.drive({live:false,volume:0,direction:0},90,cfg).direction,0);
-m.sample(.7,100);m.commit('reverse',100,cfg);assert.equal(m.drive({live:false,volume:0,direction:0},110,cfg).direction,0);
-m.begin();m.sample(.9,120);m.commit('left',120,cfg);assert.equal(m.drive({live:false,volume:0,direction:0},150,cfg).direction,-1);
-m.cancel();assert.equal(m.drive({live:false,volume:0,direction:0},160,cfg).volume,0);
-m.begin();m.sample(1,200);m.commit('right',200,cfg);const pose=state(0,0);pose.dist=.1;pose.gear='R';assert.equal(m.drive({live:false,volume:0,direction:0},220,cfg,pose).direction,0);
-console.log({voiceMotion:'pass',quietTurnMs:[low.turn,high.turn],angle:[a.angle,b.angle],speedKmh:[a.speed,b.speed],holdMs:[a.hold,b.hold],oldTurnCanceled:true,nearWallCanceled:true});
+const cfg=tuning({gain:1,steer:.9,speed:.84,hold:0});
+assert.deepEqual(cfg,tuning({...cfg,hold:1600}));
+assert.deepEqual(Object.keys(cfg),['gain','steer','speed']);
+function say(m,id,t,level=.55,pose=null,n=9){
+ m.begin();
+ for(let i=n-1;i>=0;i--)m.sample(level,t-i*20);
+ assert(m.commit(id,t,pose));
+ return m.drive(cfg);
+}
+const levels=[.018,.062,.155].map(v=>powerFromRms(v,.007,1));
+const tests=levels.map(a=>readout(a,cfg,cars[0]));
+for(let i=1;i<3;i++){
+ assert(tests[i-1].angle<tests[i].angle);
+ assert(tests[i-1].speed<tests[i].speed);
+}
+assert.equal(response(0,cfg).volume,0);
+assert(readout(.8,{...cfg,steer:.4},cars[0]).angle<readout(.8,cfg,cars[0]).angle);
+assert(readout(.8,{...cfg,speed:.4},cars[0]).speed<readout(.8,cfg,cars[0]).speed);
+for(const [id,dir] of [['left',-1],['right',1],['reverse',0],['forward',0]])for(const strength of levels){
+ const m=new VoiceMotion(),initial=say(m,id,800,strength);
+ assert.equal(initial.direction,dir);
+ assert(initial.volume>0);
+ // More than a minute of quiet frames, rejected phrases and peaks.
+ for(let t=820;t<=61000;t+=20){
+  if(t%1000===0){m.begin();m.sample(1,t);assert.equal(m.commit('unknown',t),false);}
+  assert.deepEqual(m.drive(cfg),initial);
+ }
+ assert.deepEqual(say(m,id,70000,strength,null,2),say(m,id,74000,strength,null,120));
+ m.cancel();
+ assert.equal(m.id,null);
+ assert.equal(m.drive(cfg).volume,0);
+}
+const m=new VoiceMotion(),pose=state(0,0);
+let t=0;
+for(const [id,sign] of [['left',1],['right',-1],['left',1],['reverse',0],['right',-1],['forward',0]]){
+ const out=say(m,id,t+=500,sign<0?.18:.88,pose);
+ assert.equal(pose.steer,0);
+ step(pose,.02,{...out,gear:id==='forward'?'D':'R'});
+ assert.equal(Math.sign(pose.steer),sign);
+ assert.equal(m.strength,sign<0?.18:.88);
+}
+// Simultaneous or late drive results cannot undo a brake, even in a bend.
+for(const id of ['停','挺','stop','STOP','停车','停下']){
+ pose.bend=pose.bendExit=true;pose.steer=-.4;
+ const out=say(m,id,t+=500,1,pose);
+ assert.equal(out.direction,0);assert.equal(out.volume,0);
+ assert.equal(m.id,null);assert.equal(pose.steer,0);assert(!pose.bend&&!pose.bendExit);
+ assert(!m.commit('right',t));assert(!m.commit('left',t-1));
+}
+// Both gears, every garage car and the articulated truck. The first
+// physics slice decelerates, never swerves, and reaches zero without bounce.
+let brakes=0;
+for(const gear of ['R','D'])for(const [stage,index] of [[0,0],[0,1],[0,2],[0,3],[2,0]])for(const v of [-.38,-1.65,1.30,2.0]){
+ const p=state(stage,index);p.gear=gear;p.v=v;p.steer=.3;
+ const h=p.h,initial=clearance(p),cmd=say(m,'stop',t+=400,1,p);
+ for(let i=0;i<60;i++){
+  const before=p.v;
+  step(p,.01,{...cmd,gear});
+  assert(p.braking);assert.equal(p.steer,0);assert.equal(p.h,h);
+  if(before!==0)assert(Math.abs(p.v)<Math.abs(before));
+  else assert.equal(p.v,0);
+  if(i===0)assert(p.v*v>0);
+ }
+ assert.equal(p.v,0);assert.notEqual(clearance(p),initial);
+ brakes++;
+}
+console.log({latched:12,stopAliases:6,brakes,volumeResponse:tests.map(x=>[x.angle,+x.speed.toFixed(2)])});

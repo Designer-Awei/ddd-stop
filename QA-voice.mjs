@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {train,recognize,validModel,Segmenter,COMMANDS,distance} from './dist/voice.mjs';
+import {train,recognize,validModel,loadModel,Segmenter,COMMANDS,distance} from './dist/voice.mjs';
 // Deterministic feature fixtures, not synthesized sound or a human-speech accuracy benchmark.
 // Different shared prefixes/terminal segments and temporal stretches exercise the recognizer rules.
 let seed=33;const rand=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};
@@ -7,7 +7,16 @@ const fixture=(key,n=32,noise=.07)=>Array.from({length:n},(_,i)=>{let t=i/(n-1),
  const a=Array.from({length:12},(_,k)=>Math.sin((k+1)*(t*.70+(shared?.3:key*.61)))*.65+(shared?.1:key*.19)+(rand()-.5)*noise);
  return [...a,key===0?(-.4+t*.8):key===1?(.5-t*.9):Math.sin(2*t+key)*.35,1];});
 let samples=Object.fromEntries(COMMANDS.map((c,i)=>[c.id,Array.from({length:c.count},(_,j)=>fixture(i,30+j*4))]));let model=train(samples);assert(validModel(model));
-let total=0,ok=0;for(let i=0;i<5;i++)for(let j=0;j<12;j++){let x=fixture(i,23+j*2,.13);let r=recognize(x,model);total++;if(r.id===(i===4?null:COMMANDS[i].id))ok++;}
+const legacy=structuredClone(model);
+legacy.version=2;
+for(const field of ['templates','thresholds','quality']){
+ legacy[field].other=legacy[field].stop;delete legacy[field].stop;
+}
+assert.deepEqual(loadModel(legacy),model);
+assert.equal(loadModel({...legacy,thresholds:{}}),null);
+assert.equal(loadModel({...model,version:99}),null);
+assert.equal(recognize(fixture(4),loadModel(legacy)).id,'stop');
+let total=0,ok=0;for(let i=0;i<5;i++)for(let j=0;j<12;j++){let x=fixture(i,23+j*2,.13);let r=recognize(x,model);total++;if(r.id===COMMANDS[i].id)ok++;}
 assert(ok>=54,`only ${ok}/${total}`);for(let n of [10,24,45])assert.equal(recognize(Array.from({length:n},()=>Array(14).fill(4)),model).id,null,'reject out-of-distribution fixture');
 assert(distance(samples.left[0],samples.left[0])===0);
 let final=[],partial=[];let seg=new Segmenter(a=>final.push(a),a=>partial.push(a));

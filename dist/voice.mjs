@@ -4,7 +4,7 @@ export const COMMANDS=[
  {id:'right',word:'往右',count:3},
  {id:'reverse',word:'倒',count:2},
  {id:'forward',word:'前进',count:2},
- {id:'other',word:'停',count:2}
+ {id:'stop',word:'停',count:2}
 ];
 const RATE=16000,N=512,W=400,M=22,C=12;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -62,7 +62,7 @@ export function distance(a,b){if(!a?.length||!b?.length)return Infinity;let n=a.
 // The first Mandarin syllable is shared by 往左 and 往右. Match the final syllable
 // separately in addition to the full utterance, so the shared prefix cannot dominate.
 function commandDistance(a,b,id){let full=distance(a,b);if(id!=='left'&&id!=='right')return full;let tailA=a.slice(Math.floor(a.length*.46)),tailB=b.slice(Math.floor(b.length*.46));return .62*full+.38*distance(tailA,tailB);}
-export function train(samples){let out={version:2,templates:{},thresholds:{},quality:{}};for(const cmd of COMMANDS){let arr=samples[cmd.id]||[];if(arr.length<2)return null;out.templates[cmd.id]=arr.map(x=>reduce(x).map(row=>row.map(n=>Math.round(n*1000)/1000)));}
+export function train(samples){let out={version:3,templates:{},thresholds:{},quality:{}};for(const cmd of COMMANDS){let arr=samples[cmd.id]||[];if(arr.length<2)return null;out.templates[cmd.id]=arr.map(x=>reduce(x).map(row=>row.map(n=>Math.round(n*1000)/1000)));}
  for(const cmd of COMMANDS){let key=cmd.id,arr=out.templates[key],intra=arr.map((a,i)=>Math.min(...arr.filter((_,j)=>i!==j).map(b=>commandDistance(a,b,key))));let other=arr.map(a=>Math.min(...Object.entries(out.templates).filter(([k])=>k!==key).flatMap(([k,bs])=>bs.map(b=>commandDistance(a,b,k)))));let typical=Math.max(...intra),gap=Math.min(...other);
  // A personalized envelope plus a separation check; uncertain commands never change gear or turn.
  out.thresholds[key]=clamp(Math.min(typical*1.45+.12,gap*.91+.04),.20,1.25);
@@ -73,9 +73,18 @@ export function recognize(frames,model,early=false){if(!model||frames.length<7)r
  // Early decisions deliberately require stronger evidence and a nearly full-duration match.
  let enough=!early||model.templates[best.id].some(b=>a.length>=b.length*.82);
  const accept=enough&&best.cost<(model.thresholds[best.id]||.6)*(early?.76:1)&&gap>(early?.12:.065)&&ratio<(early?.73:.88);
- return {id:accept&&best.id!=='other'?best.id:null,candidate:best.id,cost:best.cost,margin:gap,reason:accept?(best.id==='other'?'other':'accepted'):'uncertain'};
+ return {id:accept?best.id:null,candidate:best.id,cost:best.cost,margin:gap,reason:accept?'accepted':'uncertain'};
 }
-export function validModel(m){return m?.version===2&&COMMANDS.every(c=>Array.isArray(m.templates?.[c.id])&&m.templates[c.id].length>=2&&m.templates[c.id].length<=4&&m.templates[c.id].every(t=>Array.isArray(t)&&t.length>=7&&t.length<=64&&t.every(f=>Array.isArray(f)&&f.length===14&&f.every(Number.isFinite)))&&Number.isFinite(m.thresholds?.[c.id]));}
+// V2 asked for two actual pronunciations of 停 but stored them under
+// 'other'. Reuse those templates without prompting for, or saving, any audio.
+export function loadModel(m){
+ if(m?.version===2){
+  const renamed=group=>Object.fromEntries(COMMANDS.map(({id})=>[id,group?.[id==='stop'?'other':id]]));
+  m={version:3,templates:renamed(m.templates),thresholds:renamed(m.thresholds),quality:renamed(m.quality)};
+ }
+ return validModel(m)?m:null;
+}
+export function validModel(m){return m?.version===3&&Object.keys(m.templates||{}).length===COMMANDS.length&&COMMANDS.every(c=>Array.isArray(m.templates?.[c.id])&&m.templates[c.id].length>=2&&m.templates[c.id].length<=4&&m.templates[c.id].every(t=>Array.isArray(t)&&t.length>=7&&t.length<=64&&t.every(f=>Array.isArray(f)&&f.length===14&&f.every(Number.isFinite)))&&Number.isFinite(m.thresholds?.[c.id]));}
 // Voice activity segmentation uses pre-roll, short internal pause tolerance and a duration cap.
 export class Segmenter{
  constructor(onSegment,onPartial=()=>{}){this.onSegment=onSegment;this.onPartial=onPartial;this.reset();}
@@ -115,16 +124,15 @@ export class StreamingMatcher{
  const turn=rank.slice(0,2).some(x=>['left','right'].includes(x.id)&&x.cost<Math.max(.26,(this.model.thresholds[x.id]||.6)*1.22)&&x.cost-best.cost<.075);
  // Left/right share 往: require evidence from the second syllable. Single-syllable
  // 倒 can be matched from its much shorter prefix. No forced endpoint or silence.
- const minProgress={left:.55,right:.55,reverse:.29,forward:.48,other:.36}[best.id]||.55;
+ const minProgress={left:.55,right:.55,reverse:.29,forward:.48,stop:.32}[best.id]||.55;
  const accept=best.progress>=minProgress&&best.cost<limit*1.15&&gap>.040&&ratio<.89;
  const strong=accept&&gap>.09&&ratio<.77;
  return {id:accept?best.id:null,candidate:best.id,turn,progress:best.progress,strong,cost:best.cost,margin:gap};
  }
 }
 
-// Each live utterance owns its motor command. Silence, even before its
-// recognition endpoint, clears drive direction; no command can leak to the next.
-// Final classification is diagnostic only for direction; no queued throttle.
+// The recognizer reports decisions only. VoiceMotion owns the drive state.
+// Final matches from a completed segment are for practice feedback only.
 export class RealtimeVoice{
  constructor(model,hooks={}){this.model=model;this.hooks=hooks;this.epoch=0;this.reset();}
  reset(){this.active=false;this.loud=false;this.lastLoud=-Infinity;this.lastFrame=-Infinity;this.started=-Infinity;this.command=null;this.intent=null;this.candidate=null;this.repeats=0;this.matcher=null;this.frames=[];this.pre=null;this.completed=false;this.termAt=Infinity;this.prevFeature=null;this.terminalAnchor=null;this.boundarySuspicion=0;this.quietSince=null;this.epoch++;}
@@ -135,7 +143,7 @@ export class RealtimeVoice{
   if(!loud){if(this.loud)this.hooks.quiet?.({epoch:this.epoch,time:t});this.loud=false;this.pre=f;if(this.active&&t-this.lastLoud>=60)this.finish(t);return;}
   if(!this.active||t-this.lastLoud>=60||!this.loud&&this.command){if(this.active)this.finish(t,{discard:true});this.begin(f,t);}
   // An unmistakable new onset after a complete word (even without a long pause)
-  // invalidates the old steering before a new match. Continuous vowel holds do
+  // starts a separate match. Continuous vowel holds do
   // not repeatedly start new commands.
   else if(this.command&&this.completed&&t-this.termAt>=40&&this.prevFeature){
    const jump=frameCost(f,this.prevFeature),shift=this.terminalAnchor?frameCost(f,this.terminalAnchor):0;
@@ -150,17 +158,5 @@ export class RealtimeVoice{
    }else{this.candidate=null;this.repeats=0;}
   }
   if(this.command&&r.candidate===this.command&&r.progress>=.88){if(!this.completed){this.completed=true;this.termAt=t;this.terminalAnchor=f;}}
- }
- motor(amp,rawLoud,now,fresh=true,gear='R'){ // time relative to feature feed, so no stale data
-  if(!rawLoud||!this.loud||!this.active||!fresh||amp<=.016)return {volume:0,direction:0,phase:'quiet',resetSteer:true};
-  if(this.boundarySuspicion)return {volume:0,direction:0,phase:'listening',resetSteer:true};
-  if(this.command){let direction=this.command==='left'?-1:this.command==='right'?1:0;return {volume:amp,direction,phase:this.command,resetSteer:!direction};}
-  const age=now-this.started;
-  // No old steering. Briefly brake while matching a likely two-syllable steering
-  // or gear-switch command. Unknown shouts remain throttle, straight ahead/back.
-  const pendingTurn=this.intent==='turn'||this.intent==='left'||this.intent==='right';
-  const pendingGear=this.intent==='reverse'&&gear==='D'||this.intent==='forward'&&gear==='R';
-  if(age<36||pendingTurn&&age<560||pendingGear&&age<420)return {volume:0,direction:0,phase:'listening',resetSteer:true};
-  return {volume:amp,direction:0,phase:'straight',resetSteer:true};
  }
 }

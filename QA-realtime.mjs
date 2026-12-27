@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {RealtimeVoice,StreamingMatcher,COMMANDS,train,validModel} from './dist/voice.mjs';
+import {VoiceMotion,defaults} from './dist/voice-drive.mjs';
 import {state,step} from './dist/physics.mjs';
 let seed=821;const rnd=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};
 // Numerical feature-sequence fixtures. No synthesized speech and no claim of
@@ -16,39 +17,52 @@ const model=train(samples);assert(validModel(model));
 let results=[],fail=[];
 for(let id=0;id<5;id++)for(let n of [Math.round(duration[id]*.75),duration[id],Math.round(duration[id]*1.15),Math.round(duration[id]*1.4)]) {
  let c=new RealtimeVoice(model,{command:e=>results.push({want:COMMANDS[id].id,got:e.id,latency:e.latency,length:n*20,progress:+e.progress.toFixed(2)})});
- let frames=pat(id,n,.10);c.feed(Array(14).fill(0),false,0);frames.forEach((f,i)=>c.feed(f,true,20+i*20));let m=c.motor(.55,true,c.lastFrame,true,'R');if(c.command!==COMMANDS[id].id)fail.push({id:COMMANDS[id].id,n,command:c.command,phase:m.phase});c.feed(Array(14).fill(0),false,20+n*20);assert.equal(c.motor(.55,false,c.lastFrame).direction,0);assert.equal(c.motor(.55,false,c.lastFrame).volume,0);
+ let frames=pat(id,n,.10);c.feed(Array(14).fill(0),false,0);frames.forEach((f,i)=>c.feed(f,true,20+i*20));if(c.command!==COMMANDS[id].id)fail.push({id:COMMANDS[id].id,n,command:c.command});
+ c.feed(Array(14).fill(0),false,20+n*20);assert(!c.loud);
 }
 console.log('matches',results);console.log('fail',fail);
 assert.equal(fail.length,0);assert.equal(results.length,20);
 assert(results.every(r=>r.got===r.want&&r.latency<r.length-50)); 
-// Alternating instructions and short/normal gaps: drive into a right turn,
-// then say 倒. Every new utterance starts neutral, never uses the old turn.
-for(let gap of [20,40,60,100,180,300]){
- let q=state(0,0);let gear='R',commands=[],onsets=0,t=0,oldDir=0;
- const c=new RealtimeVoice(model,{start:()=>{onsets++;},command:e=>{commands.push(e.id);if(e.id==='reverse')gear='R';if(e.id==='forward')gear='D';}});
- let total=0,tail=0;
- function drive(f,loud){t+=20;c.feed(f,loud,t);let m=c.motor(.5,loud,c.lastFrame,true,gear);step(q,.02,{...m,gear,steerPower:.5});return m;}
- const z=Array(14).fill(0);drive(z,false);
- for(const id of [1,2,0,3,2]){
-  let f=pat(id,duration[id],.10);
-  for(let i=0;i<f.length;i++){let m=drive(f[i],true);
-   if(i===0){assert.equal(m.direction,0,`gap ${gap}: first frame inherited previous direction`);assert.equal(q.steer,0,`gap ${gap}: first frame kept old wheel angle`);}
-   if(id===2||id===3){assert.equal(m.direction,0,`gap ${gap}: straight inherited turn`);assert.equal(q.steer,0);}
-   if(id===1)assert(m.direction>=0);if(id===0)assert(m.direction<=0);
+// Match personal commands and pass confirmed decisions to the real latch.
+// Silence, a shared prefix and rejected candidates must leave it unmodified.
+for(const gap of [0,20,40,60,100,180,300]){
+ const q=state(0,0),m=new VoiceMotion(),commands=[];
+ let gear='R',t=0,onsets=0;
+ const c=new RealtimeVoice(model,{
+  start:()=>{onsets++;m.begin();},
+  command:e=>{
+   commands.push(e.id);m.sample(.4,e.time);assert(m.commit(e.id,e.time,q));
+   if(e.id==='reverse')gear='R';
+   if(e.id==='forward')gear='D';
+   if(e.id==='stop')assert.equal(m.id,null);
+   else assert.equal(m.id,e.id);
+   assert.equal(q.steer,0,'previous wheel demand survived the new decision');
   }
-  assert.equal(c.command,COMMANDS[id].id,`gap ${gap}: failed ${COMMANDS[id].id}`);
-  for(let i=0;i<gap/20;i++){let m=drive(z,false);assert.equal(m.direction,0);assert.equal(m.volume,0);assert.equal(q.steer,0);}
+ });
+ const drive=(f,loud)=>{
+  t+=20;
+  const prior=m.id,count=commands.length;
+  c.feed(f,loud,t);
+  if(count===commands.length)assert.equal(m.id,prior);
+  const out=m.drive(defaults);
+  step(q,.02,{...out,gear});
+  if(!out.direction)assert.equal(q.steer,0);
+  return out;
+ };
+ const z=Array(14).fill(0);
+ drive(z,false);
+ for(const id of [1,2,0,3,2,4]){
+  for(const f of pat(id,duration[id],.085))drive(f,true);
+  const word=COMMANDS[id].id;
+  assert.equal(commands.at(-1),word,'gap '+gap+' ms, expected '+word);
+  const stable=m.drive(defaults);
+  for(let i=0;i<gap/20;i++)assert.deepEqual(drive(z,false),stable);
  }
- assert.deepEqual(commands,['right','reverse','left','forward','reverse']);assert.equal(onsets,5);
- // no fresh frame or no current sound => never drive
- assert.equal(c.motor(.8,true,c.lastFrame,false,gear).volume,0);
- console.log('sequence gap',gap,'ms; old-turn carryover = 0; correct gear',gear);
+ assert.deepEqual(commands,['right','reverse','left','forward','reverse','stop']);
+ assert.equal(m.drive(defaults).volume,0);
+ assert.equal(m.direction,0);
+ console.log({gap,onsets,commands});
 }
-console.log('Realtime regression passed: all streamed cases matched while spoken, alternating controls and physical wheel neutralization passed.');
-// No explicit silent frame after a complete, acoustically distinct word.
-let nogap=[],q=state(0,0),g='R';let rt=new RealtimeVoice(model,{command:x=>nogap.push(x.id)});let t2=0;
-for(let id of [1,2,0,3,2]){let fs=pat(id,duration[id],.06);for(let i=0;i<fs.length;i++){t2+=20;rt.feed(fs[i],true,t2);let m=rt.motor(.5,true,t2,true,g);if(i===0)assert.equal(m.direction,0,'continuous new onset inherited direction');if(id===2||id===3)assert.equal(m.direction,0,'continuous straight inherited direction');if(rt.command==='forward')g='D';if(rt.command==='reverse')g='R';step(q,.02,{...m,gear:g,steerPower:.5});}}assert.deepEqual(nogap,['right','reverse','left','forward','reverse']);
-console.log('continuous acoustic boundary',nogap);
 // Compare old two-consecutive full-word matching (105ms checks) against streaming.
 // Identical fixtures, no physical-phone accuracy claim.
 import {recognize} from './dist/voice.mjs';

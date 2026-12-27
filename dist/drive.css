@@ -62,9 +62,9 @@ body[data-lesson] .overlay{display:block;backdrop-filter:none;background:none;pa
 .modal[data-type=mix] header{margin-bottom:.85em}
 .modal[data-type=mix] #enableSpeech,.modal[data-type=mix] #tuning p:last-child{display:none}
 #mixClose{color:var(--aqua)}
-.turn-timer{position:absolute;bottom:calc(100% + .65em);left:50%;transform:translateX(-50%);display:grid;gap:.35em;background:#071b35d9;min-width:9.6em;text-align:center;padding:.55em .8em;color:var(--sun);border-radius:.42em;pointer-events:none}
-.turn-timer i{display:block;height:3px;background:var(--sun);transform-origin:left}
-#turnTimer:not([hidden])~.centersteer{background:var(--sun);color:var(--ink)}
+.drive-state{position:absolute;bottom:calc(100% + .65em);left:50%;transform:translateX(-50%);display:grid;gap:.35em;background:#071b35d9;min-width:9.6em;text-align:center;padding:.55em .8em;color:var(--sun);border-radius:.42em;pointer-events:none}
+.drive-state i{display:block;height:3px;background:var(--sun);transform-origin:left}
+#driveState:not([hidden])~.centersteer{background:var(--sun);color:var(--ink)}
 @media(max-height:810px){
  #settingsPanel,#modal[data-type=mix]{font-size:14px;padding-block:1.1em;gap:.72em}
  #settingsPanel h2,#modal[data-type=mix] h2{font-size:1.7em}
@@ -188,3 +188,20 @@ html[lang=en] #lessonStatus{letter-spacing:-.015em}
 @media (orientation:portrait){
  #venue[data-view=cockpit] #rampCue{flex-direction:column;gap:0}
 }
+
+/* Voice and touch share one clear, reachable brake action. */
+#lessonWords button{min-width:0}
+#lessonWords button[data-sample=stop],.lesson-tip strong,#stopCue{color:var(--sun)}
+#lessonWords button[data-sample=stop]{border-color:#ffbe46}
+#lessonWords:has(span[lang=en]) button[data-sample=forward]{flex-grow:1.48}
+#lessonWords:not(.listening) span[lang=en]::after{margin-left:.24em}
+#game #centerSteer,#game #stopShout{background:#af341d;color:#fff;touch-action:none;font-weight:900}
+#game #driveState:not([hidden])~#centerSteer{background:#ffbc3c;color:#15263c}
+#game #centerSteer:active,#game #stopShout:active{background:#fff;color:#8e260e}
+.drive-state{white-space:nowrap;pointer-events:none}
+@media (max-width:440px){
+ #lessonWords:has(button[data-sample=forward] span[lang=en]){gap:.33em}
+ #lessonWords span[lang=en]{font-size:clamp(11px,3.32vw,15px)}
+ #lessonWords:has(span[lang=en]) small{font-size:.74em}
+}
+.lesson-tip strong,#stopCue{white-space:nowrap}

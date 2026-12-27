@@ -1,11 +1,12 @@
 // Causal temporal convolutions. Each 20 ms frame is evaluated once. Only
 // a bounded feature history is retained and each phrase starts from silence.
 import {packs} from './voice-weights.mjs';
-const labels=['other','left','right','reverse','forward'];
+export const commandIds=['other','left','right','reverse','forward','stop'];
 export const words={
- zh:['停','往左','往右','倒','前进'],
- en:['stop','left','right','back','forward']
+ zh:['','往左','往右','倒','前进','停'],
+ en:['','left','right','back','forward','stop']
 };
+const thresholds={zh:[1,.91,.91,.93,.91,.60],en:[1,.92,.92,.95,.94,.66]};
 const silence=new Float32Array(24);
 function bytes(b64){
  if(globalThis.atob)return Uint8Array.from(atob(b64),x=>x.charCodeAt(0)).buffer;
@@ -60,7 +61,8 @@ export class PackVoice{
   this.lang=lang;this.hooks=hooks;this.net=new CommandNet(lang);this.epoch=0;this.reset();
  }
  reset(){
-  this.active=false;this.command=null;this.candidate=0;this.repeats=0;this.epoch++;
+  this.active=false;this.command=null;this.candidate=0;
+  this.decidedAt=-Infinity;this.repeatedOnset=false;this.rearmed=false;this.boundary=0;this.repeats=0;this.epoch++;
   this.started=this.lastFrame=this.lastLoud=-Infinity;this.loud=false;this.net.reset();this.intent=0;
  }
  begin(t){
@@ -78,7 +80,7 @@ export class PackVoice{
  feed(f,loud,t){
   if(!Number.isFinite(t)||f?.length!==24)return;
   if(this.active&&t-this.lastFrame>240)this.finish(t);
-  if(loud&&(!this.active||this.command&&t-this.lastLoud>=90)){
+  if(loud&&(!this.active||this.command&&t-this.lastLoud>=145)){
    this.finish(t);this.begin(t);
   }
   this.lastFrame=t;
@@ -88,26 +90,40 @@ export class PackVoice{
   if(loud)this.lastLoud=t;
   const gap=t-this.lastLoud;
   if(gap>=180){this.finish(t);return;}
-  if(this.command||gap>58)return;
+  const rearmed=this.rearmed;
+  if(gap>=40)this.rearmed=true;
+  if(gap>=80&&t-this.decidedAt>180)this.repeatedOnset=true;
   const p=this.net.score(loud?f:silence);
   let best=1;
   for(let i=2;i<p.length;i++)if(p[i]>p[best])best=i;
   this.intent=p[best]>.27?best:0;
-  const threshold=(this.lang==='zh'?[1,.87,.87,.90,.85]:[1,.90,.90,.94,.93])[best];
+  // Keep scoring through a word boundary, including adjacent commands with
+  // no silent frame. A high-confidence stop can always preempt a drive.
+  const stopping=best===5;
+  const elapsed=t-this.decidedAt;
+  if(this.command){
+   const prior=commandIds.indexOf(this.command);
+   if(p[0]>.40||prior!==5&&p[prior]<.63)this.boundary++;
+   else this.boundary=0;
+   if(this.boundary>=2)this.rearmed=true;
+   if(!rearmed&&this.rearmed){
+    // Separate adjacent utterance levels without cancelling the current drive.
+    this.started=t;
+    this.hooks.start?.({epoch:this.epoch,time:t});
+   }
+   // A brake supersedes any in-flight decision. Moving again needs
+   // a distinct onset, not the weakening final consonant of 'stop'.
+   if((!stopping&&(elapsed<120||!this.rearmed)||this.command==='stop'&&
+       (stopping||elapsed<220))||
+       commandIds[best]===this.command&&(!this.repeatedOnset||elapsed<440)){this.repeats=0;return;}
+  }
   const age=t-this.started;
-  if(age<85||p[best]<threshold){this.repeats=0;return;}
+  if(gap>60||(!this.command&&age<80)||p[best]<thresholds[this.lang][best]){this.repeats=0;return;}
   this.repeats=best===this.candidate?this.repeats+1:1;this.candidate=best;
-  if(this.repeats<2)return;
-  this.command=labels[best];
+  const required=stopping&&p[best]>.94?1:2;
+  if(this.repeats<required)return;
+  this.decidedAt=t;this.repeatedOnset=this.rearmed=false;this.repeats=this.boundary=0;
+  this.command=commandIds[best];
   this.hooks.command?.({id:this.command,epoch:this.epoch,latency:age,time:t,confidence:p[best]});
- }
- motor(amp,rawLoud,now,fresh=true,gear='R'){
-  if(!rawLoud||!fresh||!this.active||!this.loud||amp<=.016)return {volume:0,direction:0,phase:'quiet',resetSteer:true};
-  const turn=this.command==='left'?-1:this.command==='right'?1:0;
-  if(this.command)return {volume:amp,direction:turn,phase:this.command,resetSteer:!turn};
-  const age=now-this.started;
-  const shift=this.intent===3&&gear==='D'||this.intent===4&&gear==='R';
-  const level=age<55||shift||this.intent===1||this.intent===2?0:age<360?amp*.48:amp;
-  return {volume:level,direction:0,phase:level?'straight':'listening',resetSteer:true};
  }
 }
