@@ -56,8 +56,8 @@ for(const ms of [400,1000,3000])for(const [id,dir] of [['left',-1],['right',1],[
  const m=new VoiceMotion(),p=state(0,0);
  const out=say(m,'左',100,.27,p);
  step(p,.02,{...out,gear:'R'});
- assert(p.steer>0&&p.v>0);
- say(m,'左',860,.84,p);assert.equal(m.expiresAt,1860);assert(p.steer>0);
+ assert(p.steer<0&&p.v>0);
+ say(m,'左',860,.84,p);assert.equal(m.expiresAt,1860);assert(p.steer<0);
  assert.equal(m.drive(cfg,1100).direction,-1);
  assert(!m.commit('right',850,p));
  assert.equal(m.expiresAt,1860);
@@ -81,7 +81,7 @@ for(const ms of [400,1000,3000])for(const [id,dir] of [['left',-1],['right',1],[
 }
 const m=new VoiceMotion(),pose=state(0,0);
 let t=0;
-for(const [id,sign] of [['left',1],['right',-1],['left',1],['reverse',0],['right',-1],['forward',0]]){
+for(const [id,sign] of [['left',-1],['right',1],['left',-1],['reverse',0],['right',1],['forward',0]]){
  const out=say(m,id,t+=500,sign<0?.18:.88,pose);
  assert.equal(pose.steer,0);
  step(pose,.02,{...out,gear:id==='forward'?'D':'R'});

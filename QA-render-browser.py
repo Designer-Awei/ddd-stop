@@ -641,7 +641,7 @@ def check_career(browser, url, english):
     assert ("New stars" if english else "新星") not in page.locator(".report").inner_text()
     tap("next")
     page.wait_for_function("()=>__parkingStatus().running&&__parkingStatus().stage==='2'")
-    page.wait_for_selector('.steer[data-dir="-1"].suggested')
+    page.wait_for_selector('.steer[data-dir="1"].suggested')
     tap("home")
     page.goto(url+"?stage=600")
     page.wait_for_function("()=>window.__parkingStatus?.().drawCalls>0")

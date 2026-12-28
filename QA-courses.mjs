@@ -66,7 +66,7 @@ function solve(i,car,hz){
  let left=path[0][0],idx=0;
  for(let n=0;n<(s.level.ramp?200:45)*hz&&s.status==='running';n++){
   while(idx<path.length-1&&left<=s.v*.09){left+=path[++idx][0];}
-  const k=path[idx][1],dir=Math.sign(k);
+  const k=path[idx][1],dir=-Math.sign(k);
   const angle=Math.atan(Math.abs(k)*(truck?2.35:2.64));
   const power=clamp((angle/(truck?.52:s.car.steer)-.2)/.8,0,1);
   const volume=stars?(s.dist>1.75?.88:s.dist>.107?.1:0):s.dist>1.62?.64:s.dist>.27?.11:0;

@@ -66,10 +66,11 @@ export function rollAlong(s,travel,steer){
  s.h=angle(s.h+dh+roadYaw(s.level,s.z)-roadYaw(s.level,z));
  s.z=z;
 }
+export const rampTurn=ramp=>-Math.sign(ramp.k);
 export function bendSteering(s,dir,steerTarget,driving,assist){
  const r=s.level.ramp;
  if(!r)return steerTarget;
- const correct=Math.sign(r.k),onRamp=s.z>r.flat;
+ const correct=rampTurn(r),onRamp=s.z>r.flat;
  if(s.gear!=='R'||!assist||dir===-correct){s.bend=false;s.bendExit=false;return steerTarget;}
  // A held arrow (or the tail of a spoken turn) may span the landing.
  // Unwind that same gesture on the straight. New turns remain fully manual.

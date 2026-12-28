@@ -1,7 +1,7 @@
 import {finish as scanned,metricUV,wear} from './materials.mjs';
 import {trafficFaces} from './traffic.mjs';
 import * as T from './vendor/three.module.min.js';
-import {surface,roadGrade} from './road.mjs';
+import {surface,roadGrade,rampTurn} from './road.mjs';
 import {buildDistrict} from './city.mjs';
 import {districtPlan,helixFrame} from './district.mjs';
 import {batchScenery} from './scenery.mjs';
@@ -551,7 +551,7 @@ function spiral(staticGroup,L,K,deck){
     // Direction markers sit flush against the inside of the concrete kerb.
     if(z>r.flat&&i%2===1&&d===-dir){
      const u=surface(L,x-d*.038,z);
-     sign(g,dir>0?'❯ ❯ ❯':'❮ ❮ ❮',null,1.01,.271,u.x,u.y+.254,u.z,u.h-d*PI/2,'#1b3046','#ffd24d');
+     sign(g,rampTurn(r)>0?'❯ ❯ ❯':'❮ ❮ ❮',null,1.01,.271,u.x,u.y+.254,u.z,u.h-d*PI/2,'#1b3046','#ffd24d');
     }
    }
    if(z<1.2)continue;

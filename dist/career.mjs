@@ -108,7 +108,7 @@ export const runTime=(run,s)=>run.started===null?0:(run.stopped??s.elapsed)-run.
 export function steeringHint(s,previous=0){
  const b=boxes(s).at(-1),tail=b.x-Math.sin(b.h)*b.l/2;
  const target=s.level.truck?2.35*s.t:Math.max(-.18,Math.min(.18,tail/Math.max(1.05,s.dist-3)));
- const error=s.h-target,dir=Math.sign(error);
+ const error=target-s.h,dir=Math.sign(error);
  const threshold=(s.level.truck?.026:.032)*(dir===previous?.75:1.25);
  return Math.abs(error)<threshold?0:dir;
 }

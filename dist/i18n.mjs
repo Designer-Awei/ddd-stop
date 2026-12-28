@@ -3,8 +3,8 @@ await store.ready;
 // English UI and command pack can be set independently. Never translate
 // physics state, stage seeds, user inputs, or the Mandarin training targets.
 const en={
- "先向左倒，看提示回正，再贴近墙。": "Start left. Follow the arrows to line up.",
- "短按向右，让挂车和车头对齐。": "Steer right briefly to straighten the trailer.",
+ "先向右倒，看提示回正，再贴近墙。": "Start right. Follow the arrows to line up.",
+ "短按向左，让挂车和车头对齐。": "Steer left briefly to straighten the trailer.",
  "← 向左倒": "← Left",
  "向右倒 →": "Right →",
  "↓ 直倒": "↓ Straight",

@@ -74,7 +74,7 @@ function makeRamp(index,id,info,theme){
  const ramp={radius,height,flat,k,ease,turns,grade,arc,end:start.z+8};
  return {index,id,version:COURSE_FORMAT,...info,type:8,theme,ramp,truck:false,
   name:turns>1?'跨层回旋':'盘旋入库',label:'螺旋下坡',tag:compactLabel(index)+' / 螺旋下坡',
-  desc:hand===1?'倒车时先向右转入弯。循弯后保持倒车，下到平层再贴墙。':'倒车时先向左转入弯。循弯后保持倒车，下到平层再贴墙。',
+  desc:hand===-1?'倒车时先向右转入弯。循弯后保持倒车，下到平层再贴墙。':'倒车时先向左转入弯。循弯后保持倒车，下到平层再贴墙。',
   side,wall:0,park:1,align:.19,tol:.71,lane,start,obstacles:[],
   path:[[round(flat-2.45),0],[arc,round(k,1e8)]]};
 }

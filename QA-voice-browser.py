@@ -172,14 +172,14 @@ def run(p, url, lang, mobile):
     press("#reset")
     left=say("left",.22)
     a=status()
-    assert a["rtCommand"]=="left" and a["steer"]>.01 and a["voiceDir"]==-1
+    assert a["rtCommand"]=="left" and a["steer"]<-.01 and a["voiceDir"]==-1
     assert a["voiceStrength"]==left["strength"]
     repeat=say("left",.22)
     assert repeat["at"]<left["expiresAt"]<repeat["expiresAt"]
     until("a.voiceRemainingMs<"+str(int(repeat["at"]-left["at"])-25)+" && !!a.rtCommand")
     right=say("right",.30)
     a=status()
-    assert a["voiceDir"]==1 and a["steer"]<0
+    assert a["voiceDir"]==1 and a["steer"]>0
     assert right["at"]>left["at"]
     say("stop")
     # Replaying the original decision and its timestamp must not restart motion.

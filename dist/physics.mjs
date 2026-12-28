@@ -42,7 +42,7 @@ export function step(s,dt,input){if(s.status!=='running')return s;dt=clamp(dt,0,
  let v=clamp(input.volume||0,0,1),dir=input.direction||0,steerPower=clamp(input.steerPower??v,0,1);s.volume=v;s.command=dir<0?'left':dir>0?'right':'straight';
  const driving=v>.016;s.gear=input.gear==='D'?'D':'R';s.limit=false;
  const sign=s.gear==='D'?-1:1;
- let steerTarget=-dir*(s.level.truck?truckSpec.steer:s.car.steer)*(.2+.8*steerPower);
+ let steerTarget=dir*(s.level.truck?truckSpec.steer:s.car.steer)*(.2+.8*steerPower);
  steerTarget=bendSteering(s,dir,steerTarget,driving,input.assist!==false);
  if(s.bendExit){dir=0;s.command='straight';}
  const requested=driving?sign*(s.level.truck?truckSpec.speed:s.car.speed)*(sign<0?.68:1)*(.13+.87*Math.pow(v,.85))*(dir&&!s.bend?.46:1):0;

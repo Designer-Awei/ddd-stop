@@ -1,6 +1,6 @@
 import {routeSize,routeStart,payouts,readBook,resumeAt,available,starCount,routeStars,starsAt,plates,plateFor,dayJob,job,newRun,observe,checkSkill,runTime,steeringHint,brakeCue,settle} from './career.mjs';
 import {store} from './save-store.mjs';
-import {altitude,offsetPoint} from './road.mjs';
+import {altitude,offsetPoint,rampTurn} from './road.mjs';
 import {tr,locale,bindLabels,setLocale} from './i18n.mjs';
 import {walkGuide,aimAtBay} from './guide.mjs';
 import {ParkingRender} from './render.mjs';
@@ -538,8 +538,8 @@ function updateCarPanel(){
 }
 function stageBrief(l){
  if(l.index===0)return mode==='mic'?tr('靠近墙边时提前刹车，停稳 1.3 秒。'):tr('按住倒车，松开刹车。在墙前停稳 1.3 秒就能过关。');
- if(l.index===1&&book.length===1)return tr('先向左倒，看提示回正，再贴近墙。');
- if(l.index===2&&book.length===2)return tr('短按向右，让挂车和车头对齐。');
+ if(l.index===1&&book.length===1)return tr('先向右倒，看提示回正，再贴近墙。');
+ if(l.index===2&&book.length===2)return tr('短按向左，让挂车和车头对齐。');
  if(mode==='touch')return tr(l.desc).replace('低声','轻按').replace('小声','轻按');
  return tr(l.desc);
 }
@@ -935,7 +935,7 @@ function inputs(now,dt){readVolume(now,dt);let driver=renderer?.camMode===1,left
 const hintKeys=document.querySelectorAll('.touchrow .steer');
 function refreshHud(a=s){
  const d=Math.max(0,a.dist??s.dist),pose=a===s?s:{...s,...a,t:a.th??s.t};
- const g=replay?a.gear:gear,dir=replay?(a.command==='left'?-1:a.command==='right'?1:0):s.bendExit?0:s.bend?Math.sign(s.level.ramp.k):manualDir||keyDir||voiceDir;
+ const g=replay?a.gear:gear,dir=replay?(a.command==='left'?-1:a.command==='right'?1:0):s.bendExit?0:s.bend?rampTurn(s.level.ramp):manualDir||keyDir||voiceDir;
  const behind=d<=s.level.tol,closing=a.v>.02&&g==='R';
  const braking=closing?brakingDistance(s.level.truck?truckSpec:s.car,a.v):0;
  const danger=closing&&d<=braking+.04;
@@ -963,9 +963,9 @@ function refreshHud(a=s){
  if(onRamp){
   const remaining=Math.max(0,pose.z-ramp.flat);
   const floor=s.level.floor+Math.ceil(altitude(s.level,pose.z)/ramp.height);
-  const sign=ramp.k>0?'→':'←';
+  const right=rampTurn(ramp)>0,sign=right?'→':'←';
   const advice=g==='D'?tr('切回 R 挡下坡'):remaining<1.25?tr('已到平层 · 回正'):
-    pose.bend?sign+' '+tr('循弯中 · 保持倒车'):sign+' '+(ramp.k>0?tr('先向右转入弯'):tr('先向左转入弯'));
+    pose.bend?sign+' '+tr('循弯中 · 保持倒车'):sign+' '+(right?tr('先向右转入弯'):tr('先向左转入弯'));
   $('curveAdvice').textContent=advice;
   $('deckMeter').textContent=floor+'F ↓ '+s.level.floor+'F · '+remaining.toFixed(1)+' m';
  }
