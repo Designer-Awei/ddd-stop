@@ -9,7 +9,7 @@ import re
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / 'dist'
-NAME = '倒倒倒停-V15'
+NAME = '倒倒倒停-V16'
 LIMIT = 10_000_000
 
 def source(path):
@@ -94,13 +94,15 @@ import('parking/main.mjs').catch(err=>{
         raise ValueError('Game must be smaller than 10,000,000 bytes')
     target=ROOT/(NAME+'.html')
     target.write_bytes(data)
-    note="""《倒倒倒！停！》 V15
+    note="""《倒倒倒！停！》 V16
 请先解压，再双击同目录的 HTML，用新版 Chrome 或 Edge 打开。游戏资源均已内置。
-首次进入可试听口令或直接用触控。默认中文，点 English 可切换界面和内置口令。
+首次进入点「开始倒车」直接用触控，或选「试试声控」。默认中文，点 English 可切换界面和内置口令。
 中文口令为「左、右、倒、前进、停」，「挺」也能刹车。英文为 left、right、back、forward、stop。无需先录制声音。
 动作默认持续 1 秒，设置可调 0.4 至 3 秒。新口令立即接替，重复口令会重新计时。左右转使用当前挡位，倒车或前进会回正方向。音量决定速度和转角。
 说「停」或点「刹车」立即开始减速。留出刹车距离。可以在设置中调整音量增益、转向和速度。
-在大厅选关可直接输入关号。第 2 关为地库，第 4 关为窄径，第 5 关为高层，第 6 关为螺旋坡道。
+正式停车过关后解锁下一关。白针进金区时松手，停稳可拿金区星。每关额外两颗星可以分次收集。
+七关为一程，累计 7、14、21 星分别奖励 60、120、240 R。收集星星自动换上新车牌。
+第 2 关为地库，第 4 关为窄径，第 5 关为高层，第 6 关为螺旋坡道。
 坡道先按提示方向转入弯，再保持倒车下坡，到平层对准目标。反向转或刹车可以解除循弯辅助。
 横滑车名或缩略图循环选车，点车名进入赏车。左右拖动车身旋转，上下改变高度，滚轮、双指或滑杆缩放。
 点「参数」看详细数值。黄线表示预览车，青色虚线表示已装备车。制动距离按 7.2 km/h 直线倒车估算。
@@ -109,7 +111,7 @@ import('parking/main.mjs').catch(err=>{
 选择「触控」即可直接玩。方向键 ↓ 倒车，↑ 前进，← → 转向，松开刹车。C 切换视角，R 重新开始。
 使用声控时请允许麦克风访问，先保持安静 1 秒。校准结束后再说口令，切换到触控、暂停或断开麦克风都会取消动作。
 车尾在目标范围内停稳 1.3 秒即结算。车外视角可用 WASD 移动指挥员，空格跳跃。
-选「跟车」可以看到倒车轨迹，选「座舱」可以看后方影像。积分、关卡和设置通过版本化存档在当前宿主本地保存；没有跨平台账号同步。
+选「跟车」可以看到倒车轨迹，选「座舱」可以看后方影像。积分、关卡和设置通过版本化存档在当前宿主本地保存。没有跨平台账号同步。
 如果浏览器禁止本地文件访问麦克风，请尝试触控或从本机 HTTP 服务打开文件。
 
 Open the HTML in a modern browser and select English. No recording or account is required.
@@ -117,7 +119,9 @@ Say left, right, back, forward or stop. Each action lasts 1 second by default (a
 Speak louder for sharper turns and higher speed. Say stop or tap Brake to start slowing down.
 When driving with touch or arrow keys, release to brake.
 Swipe the name or thumbnails to change cars. Tap the name to inspect a car, then Specs for values. The dashed line shows your equipped car.
-Enter any stage number. On a spiral ramp, steer as marked, then keep reversing until the landing.
+Park to unlock the next stage. Release on gold. Earn the three stars across multiple runs.
+Every seven stages form a route. Collect 7, 14 and 21 stars for extra credits. Stars also unlock plate colours.
+On a spiral ramp, steer as marked, then keep reversing until the landing.
 Stop close to the wall in reverse for 1.3 seconds.
 """
     files={target.name:data,'试玩说明.txt':note.replace('\n','\r\n').encode('utf-8-sig')}
@@ -133,7 +137,7 @@ Stop close to the wall in reverse for 1.3 seconds.
         raise ValueError('Download exceeds the size limit')
     info={'dist':size,'files':len(runtime),'standalone':len(data),'archive':archive.stat().st_size,'unpacked':extracted,'limitExclusive':LIMIT,
           'sha256':{p.name:sha256(p.read_bytes()).hexdigest() for p in (target,archive)}}
-    (ROOT/'docs'/'release-v15.json').write_text(json.dumps(info,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    (ROOT/'docs'/'release-v16.json').write_text(json.dumps(info,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(json.dumps(info,ensure_ascii=False,indent=2))
 
 if __name__=='__main__':

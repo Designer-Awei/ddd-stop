@@ -1,3 +1,4 @@
+import {routeSize,routeStart,payouts,readBook,resumeAt,available,starCount,routeStars,starsAt,plates,plateFor,dayJob,job,newRun,observe,checkSkill,runTime,steeringHint,brakeCue,settle} from './career.mjs';
 import {store} from './save-store.mjs';
 import {altitude,offsetPoint} from './road.mjs';
 import {tr,locale,bindLabels,setLocale} from './i18n.mjs';
@@ -26,7 +27,8 @@ store.subscribe(refreshSaveNotice);
 
 let progress={coins:0,owned:[0],selected:0,best:{},cleared:{},wins:0,streak:0,bestStreak:0,medals:[],daily:''};
 const natural=n=>Math.max(0,Math.floor(Number(n)||0));
-const clearedCount=()=>Object.keys(progress.cleared).length;
+let book='',totalStars=0;
+const clearedCount=()=>book.length;
 // A stage key may be much larger than an array index. Keep only stages played.
 // Old six-position arrays can be migrated without losing purchases or cleared flags.
 try{
@@ -36,6 +38,7 @@ try{
   for(const key of ['coins','wins','streak','bestStreak'])p[key]=natural(v[key]);
   p.owned=[...new Set([0,...v.owned.filter(i=>Number.isInteger(i)&&i>=0&&i<cars.length)])];
   if(p.owned.includes(v.selected))p.selected=v.selected;
+  p.dayJob=v.dayJob;
   p.daily=typeof v.daily==='string'?v.daily:'';
   p.medals=(Array.isArray(v.medals)?v.medals:[]).filter(k=>['first','three','six','perfect'].includes(k));
   for(const [key,value] of Object.entries(v.best||{})){
@@ -44,14 +47,19 @@ try{
    if(n){p.best[key]=n;p.cleared[key]=true;}
   }
   for(const [key,value] of Object.entries(v.cleared||{}))if(value&&/^\d+$/.test(key))p.cleared[key]=true;
+  book=readBook(v.career,p.cleared);totalStars=starCount(book);
  }
 }catch{}
 const grade=n=>n>=900?'S+':n>=800?'S':n>=650?'A':n>=450?'B':'C';
 const localDay=()=>{let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
-function daily(){let date=localDay(),t=Number(date.replaceAll('-',''));return {date,level:(t*37+17)%997,target:650+50*(t%3),reward:80};}
+function daily(){
+ const today=dayJob(book,localDay(),progress.dayJob);
+ progress.dayJob={date:today.date,level:today.level};
+ return today;
+}
 const medals=[{id:'first',title:'初次入库',desc:'成功停车 1 次',goal:1,reward:25,val:()=>progress.wins},{id:'three',title:'全天候车手',desc:'通过任意 3 个关卡',goal:3,reward:70,val:()=>clearedCount()},{id:'six',title:'职业代泊员',desc:'通过任意 6 个关卡',goal:6,reward:180,val:()=>clearedCount()},{id:'perfect',title:'毫米级神手',desc:'任意关卡达到 900 分',goal:900,reward:100,val:()=>Object.values(progress.best).reduce((m,n)=>Math.max(m,n),0)}];
-function save(){try{store.setItem('dao-parking-v1',JSON.stringify(progress));}catch{}}
-let micSensitivity=1;let level=0,s, renderer, running=false, paused=false, modalType='welcome', mode='mic', power=.32, touchGas=false, manualDir=0, keyDir=0, keys=new Set(), volume=0,micLevel=0, micStatus=tr('等待开启'), micStream=null,audioContext=null,analyser=null,buffer=null,micCal=0,baseline=.012,recording=false,peak=0, replay=null,resultTimer=0, resultPaid=false, elapsedDraw=0,last=performance.now(), lastUI=0, toastUntil=0, audioRequest=0, waveData=new Float32Array(50);
+function save(){progress.career={version:1,stamps:book};try{store.setItem('dao-parking-v1',JSON.stringify(progress));}catch{}}
+let micSensitivity=1;let level=0,s, renderer, running=false, paused=false, modalType='welcome', mode='touch', power=.32, touchGas=false, manualDir=0, keyDir=0, keys=new Set(), volume=0,micLevel=0, micStatus=tr('等待开启'), micStream=null,audioContext=null,analyser=null,buffer=null,micCal=0,baseline=.012,recording=false,peak=0, replay=null,resultTimer=0, resultPaid=false, elapsedDraw=0,last=performance.now(), lastUI=0, toastUntil=0, audioRequest=0, waveData=new Float32Array(50);
 let joystick={x:0,y:0},jumpHeld=false,jumpQueued=false,lookDX=0,lookDY=0,walkPointer=null,lookPointer=null;
 let gasHeld=false,steerHeld=new Map(),heldEpoch=0;
 function syncDriveHeld(){manualDir=[...steerHeld.values()].at(-1)||0;touchGas=mode==='touch'&&(gasHeld||steerHeld.size>0);}
@@ -60,15 +68,16 @@ let trialCar=-1;
 let uiScreen='lobby',viewedCar=progress.selected,viewManual=false,initialView=innerWidth<innerHeight?2:0,lobbyAngle=.985,showroomDrag=null,showroomMoved=0,starting=false,settingsOpen=false;
 try{let opts=JSON.parse(store.getItem('dao-ui-v6')||'{}');if(opts.mode==='touch'||opts.mode==='mic')mode=opts.mode;micSensitivity=clamp(Number(opts.sensitivity)||1,.5,1.8);power=clamp(Number(opts.power)||.32,.08,1);level=stageIndex(opts.level);if([0,1,2].includes(opts.view))initialView=opts.view;viewManual=opts.viewManual===true;}catch{}
 const sharedStage=parseStageNumber(new URL(location.href).searchParams.get('stage')||'');
-if(sharedStage!==null)level=sharedStage;
-function saveUI(){
+const entryRequest=sharedStage??level;
+level=resumeAt(book,entryRequest);
+function saveUI(resumeLevel=level){
  // A shared challenge follows a confirmed change of stage, including Next.
  if(sharedStage!==null&&trackOrigin===null){
-  try{const url=new URL(location.href),num=numberOf(level);
+  try{const url=new URL(location.href),num=numberOf(resumeLevel);
    if(url.searchParams.get('stage')!==num){url.searchParams.set('stage',num);history.replaceState(history.state,'',url);}
   }catch{}
  }
- try{store.setItem('dao-ui-v6',JSON.stringify({mode,sensitivity:micSensitivity,power,level,view:initialView,viewManual}));}catch{}}
+ try{store.setItem('dao-ui-v6',JSON.stringify({mode,sensitivity:micSensitivity,power,level:resumeLevel,view:initialView,viewManual}));}catch{}}
 let gear='R',voiceDir=0,voiceModel=null,cal=null,voiceTest=false,featureAt=0,featureNode=null,featureActive=false,lastVoice=tr('方向待命'),limitNotified=0,rtVoice=null,rtModel=null,rtReceived=-Infinity,rawVoice=false,rtPhase='quiet',workletCutoff=-Infinity;
 try{let model=JSON.parse(store.getItem('dao-voice-v2')||'null');voiceModel=loadModel(model);}catch{}
 let firstVisit=!voiceModel,profile=voiceModel?'personal':locale,cfg=tuning({gain:micSensitivity});
@@ -82,6 +91,7 @@ try{
  }
 }catch{}
 micSensitivity=cfg.gain;
+let welcome=firstVisit;
 const motion=new VoiceMotion(),player=samplePlayer();
 const language=()=>profile==='en'?'en':'zh',packTitle=()=>profile==='personal'?tr('个人普通话'):language()==='zh'?tr('内置普通话'):'English';
 const usingPack=()=>!cal?.recording&&!(voiceModel&&(profile==='personal'||modalType==='voice'));
@@ -383,34 +393,68 @@ function tracks(open,commit=false,focus=true){
   if(focus)$('trackPicker').focus({preventScroll:true});
  }
 }
-const pageSize=6;
-function pageStart(i){return stageIndex(BigInt(i)/BigInt(pageSize)*BigInt(pageSize));}
+const pageStart=routeStart;
+const lastStops=new Map();
+const plate=()=>plates[plateFor(totalStars)];
+const plateTitle=p=>tr(p.name)+tr('车牌');
+function plateCaption(){
+ const next=plates[plateFor(totalStars)+1];
+ return next?tr('再拿 ')+(next.stars-totalStars)+' ★ · '+plateTitle(next):tr('全车牌达成');
+}
+function stampLine(r,show){
+ const labels=[tr('停稳'),goldText(r),skillText(r)];
+ return labels.map((label,k)=>{
+  const bit=1<<(k-1),lit=!k||!!(show.bits&bit),now=!k||!!(show.earned&bit);
+  return `<span class="${now?'hit':lit?'previous':''}">${starGlyph(lit)}${label}</span>`;
+ }).join('');
+}
+
+const routeNo=i=>Math.floor(i/routeSize)+1;
+const nextReward=count=>payouts.find(([n])=>n>count);
+function skillText(r){
+ switch(r.task){
+ case 'clean':return tr('一把倒入');
+ case 'reverse':return tr('全程不前进');
+ case 'hitch':return tr('挂车折角 ≤ 5°');
+ case 'center':return tr('车尾偏差 ≤ 25 cm');
+ case 'dash':return r.seconds+tr(' 秒内入位');
+ case 'soft':return tr('末米 ≤ 4 km/h');
+ case 'flow':return tr('下坡不停');
+ }
+}
+const goldText=r=>tr('金区 ≤ ')+r.gold+' cm';
+function starGlyph(on){
+ return `<svg class="career-star ${on?'lit':''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9l3.1 6.4 7 1-5.1 5 1.2 7-6.2-3.35L5.8 21.3l1.2-7-5.1-5 7-1z"/></svg>`;
+}
+function starRow(i){
+ const n=starsAt(book,i);
+ return `<span class="star-row" aria-label="${n} / 3">${[0,1,2].map(k=>starGlyph(k<n)).join('')}</span>`;
+}
 function renderLevelList(){
  if(trackOrigin===null)return;
  const list=$('levelSteps'),active=document.activeElement?.closest('[data-level]')?.dataset.level;
- const first=pageStart(level);
+ const first=pageStart(level),count=routeStars(book,level),reward=nextReward(count);
  $('prevStages').disabled=first===0;
- $('stageJump').value=numberOf(level);$('stageJump').setCustomValidity('');
- list.innerHTML=Array.from({length:pageSize},(_,offset)=>{
-  const i=advance(first,offset),l=stageAt(i);
-  const best=progress.best[i],passed=!!progress.cleared[i],stamp=best?grade(best)+' · '+best:passed?tr('已通关'):tr('未通关');
-  return `<button class="map-btn ${i===level?'active':''}" data-level="${i}" data-cleared="${passed}" aria-pressed="${i===level}" aria-label="${tr("第")} ${numberOf(i)} ${tr("关")} ${tr(l.name)} · ${stamp}">
+ $('nextStages').disabled=first+routeSize>book.length;
+ $('routeName').textContent=locale==='zh'?'第 '+routeNo(level)+' 程':'Route '+routeNo(level);
+ $('routeStars').innerHTML=starGlyph(true)+count+' / 21';
+ $('routeReward').textContent=reward?reward[0]+' ★  +'+reward[1]+' R':tr('全星达成');
+ $('toFrontier').textContent=tr('继续第 ')+numberOf(book.length)+(locale==='zh'?' 关':'');
+ $('toFrontier').disabled=level===book.length;
+ list.innerHTML=Array.from({length:routeSize},(_,offset)=>{
+  const i=first+offset,l=stageAt(i),locked=i>book.length,passed=i<book.length;
+  const best=progress.best[i],stamp=locked?tr('未解锁'):passed?starsAt(book,i)+' / 3 ★':tr('本关');
+  const record=best?grade(best)+' · '+best:'';
+  return `<button class="map-btn ${i===level?'active':''}" data-level="${i}" data-cleared="${passed}" ${locked?'disabled':''} aria-pressed="${i===level}" aria-label="${tr("第")} ${numberOf(i)} ${tr("关")} ${tr(l.name)} · ${stamp} ${record}">
     <span class="map-num theme-${l.theme}" data-scene="${l.scene}" data-digits="${Math.min(5,stageLabel(i).length)}" title="${numberOf(i)}">${compactLabel(i,6)}</span><span class="map-name">${tr(l.name)}<small>${locationTitle(l)}</small></span>
-    <span class="map-best" aria-hidden="true">${stamp}</span>
+    <span class="map-best">${locked?'<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>':passed?starRow(i):'<b>'+tr('挑战')+' ›</b>'}${record?'<small>'+record+'</small>':''}</span>
    </button>`;
  }).join('');
  if(active!==undefined)list.querySelector('[data-level="'+active+'"]')?.focus({preventScroll:true});
 }
-$('prevStages').onclick=()=>selectLobbyLevel(advance(pageStart(level),-pageSize));
-$('nextStages').onclick=()=>selectLobbyLevel(advance(pageStart(level),pageSize));
-$('stageJump').oninput=()=>$('stageJump').setCustomValidity('');
-$('stageSearch').onsubmit=e=>{
- e.preventDefault();
- const input=$('stageJump'),i=parseStageNumber(input.value);
- if(i===null){input.setCustomValidity(tr('请输入从 1 开始的关号'));input.reportValidity();return;}
- selectLobbyLevel(i);
- $('levelSteps').querySelector('.active')?.focus({preventScroll:true});
-};
+$('prevStages').onclick=()=>selectLobbyLevel(Math.max(0,pageStart(level)-routeSize));
+$('nextStages').onclick=()=>selectLobbyLevel(pageStart(level)+routeSize);
+$('toFrontier').onclick=()=>selectLobbyLevel(book.length);
 function updateCoins(){
  $('coins').textContent=progress.coins;$('streakBadge').textContent=tr('连胜 ')+progress.streak;
  $('challenges').title=tr('驾驶档案 · 已通关 ')+clearedCount()+tr(' 关');
@@ -464,7 +508,9 @@ function drawRadar(truck){
 function updateCarPanel(){
  const l=stageAt(level),truck=l.truck,c=cars[viewedCar],owned=progress.owned.includes(viewedCar),selected=progress.selected===viewedCar;
  document.body.dataset.theme=studioTheme??l.theme;$('lobbyUI').dataset.truck=String(truck);
- $('missionType').textContent=compactLabel(level)+' / '+tr(l.label);
+ const contract=job(l);
+ $('missionType').textContent=goldText(contract)+' · '+skillText(contract);
+ $('routeBadge').innerHTML=starRow(level);
  $('missionNum').textContent=compactLabel(level,5);
  $('missionNum').dataset.digits=Math.min(5,stageLabel(level).length);
  $('missionNum').title=numberOf(level);
@@ -492,6 +538,8 @@ function updateCarPanel(){
 }
 function stageBrief(l){
  if(l.index===0)return mode==='mic'?tr('靠近墙边时提前刹车，停稳 1.3 秒。'):tr('按住倒车，松开刹车。在墙前停稳 1.3 秒就能过关。');
+ if(l.index===1&&book.length===1)return tr('先向左倒，看提示回正，再贴近墙。');
+ if(l.index===2&&book.length===2)return tr('短按向右，让挂车和车头对齐。');
  if(mode==='touch')return tr(l.desc).replace('低声','轻按').replace('小声','轻按');
  return tr(l.desc);
 }
@@ -578,7 +626,7 @@ function finishSwipe(e){
 }
 for(const evt of ['pointerup','pointercancel','lostpointercapture'])dock.addEventListener(evt,finishSwipe);
 function selectLobbyLevel(i){
- if(starting)return;
+ if(starting||!available(book,i))return;
  level=stageIndex(i);
  if(trackOrigin===null)saveUI();
  updateCoins();updateCarPanel();
@@ -616,7 +664,7 @@ $('settingsDone').onclick=()=>setSettings(false);
 $('viewToggle').onclick=()=>{initialView=[2,0,1][entryView()];viewManual=true;saveUI();updateCarPanel();};
 function setMode(m){if(s&&m!==mode)s.bend=s.bendExit=false;resetDriveHeld();mode=m;document.body.dataset.mode=m;resetVoiceSegment();voiceDir=0;$('micmode').classList.toggle('active',m==='mic');$('touchmode').classList.toggle('active',m==='touch');$('micmode').setAttribute('aria-pressed',String(m==='mic'));$('touchmode').setAttribute('aria-pressed',String(m==='touch'));syncVoiceHints();if(m==='touch')setSettings(false,false);$('micControls').hidden=m!=='mic';$('touchSetup').hidden=m!=='touch';$('touchControls').hidden=m!=='touch';$('gameMicControls').hidden=m!=='mic';$('gameInput').textContent=m==='mic'?tr('声控'):tr('触控');if(m==='touch')disableMic();touchGas=false;manualDir=0;keyDir=0;saveUI();if(uiScreen==='lobby')updateCarPanel();}
 function setScreen(name){setSettings(false,false);uiScreen=name;document.body.dataset.screen=name;document.body.dataset.replay='false';if(renderer)renderer.viewDirty=true;}
-function showLobby(){preparingStage=false;if(micStream||soundPending)disableMic();studioTheme=null;trialCar=-1;delete document.body.dataset.trial;inspecting=false;document.body.dataset.inspect='false';releaseTurntable();setElevation(0);turntable(false);setZoom(1);resetDriveHeld();running=false;paused=false;replay=null;touchGas=false;manualDir=0;keys.clear();joystick={x:0,y:0};jumpHeld=false;jumpQueued=false;lookDX=lookDY=0;cal=null;voiceTest=false;resetVoiceSegment();if(s)s.v=0;$('skipReplay').hidden=true;setScreen('lobby');hideModal();viewedCar=progress.selected;showroomDrag=null;updateCoins();updateCarPanel();$('toast').classList.remove('show');toastUntil=0;}
+function showLobby(){resultTimer=0;preparingStage=false;if(micStream||soundPending)disableMic();studioTheme=null;trialCar=-1;delete document.body.dataset.trial;inspecting=false;document.body.dataset.inspect='false';releaseTurntable();setElevation(0);turntable(false);setZoom(1);resetDriveHeld();running=false;paused=false;replay=null;touchGas=false;manualDir=0;keys.clear();joystick={x:0,y:0};jumpHeld=false;jumpQueued=false;lookDX=lookDY=0;cal=null;voiceTest=false;resetVoiceSegment();if(s)s.v=0;$('skipReplay').hidden=true;setScreen('lobby');hideModal();viewedCar=progress.selected;showroomDrag=null;updateCoins();updateCarPanel();$('toast').classList.remove('show');toastUntil=0;}
 async function enterFromLobby(){if(starting||!renderer||uiScreen!=='lobby'||inspecting||settingsOpen||trackOrigin!==null||modalType)return;const truck=stageAt(level).truck;
  trialCar=!truck&&!progress.owned.includes(viewedCar)?viewedCar:-1;
  starting=true;updateCarPanel();
@@ -626,14 +674,21 @@ async function enterFromLobby(){if(starting||!renderer||uiScreen!=='lobby'||insp
  starting=false;setView(entryView(),false);newGame(level);if(fallback)notify(tr('麦克风不可用，已切换触控'),2000);
 }
 function newGame(i=level,start=true){
+ if(!available(book,i))return;
  // Do not collect drive instructions during a synchronous level rebuild.
  // Start a clean audio epoch once the new scene has actually been drawn.
  preparingStage=start;override=false;lastInstruction=null;
  resetDriveHeld();if(start&&document.activeElement?.tagName==="BUTTON")document.activeElement.blur();if(start)setScreen('play');joystick={x:0,y:0};jumpHeld=false;jumpQueued=false;lookDX=lookDY=0;$('replayHUD').hidden=$('skipReplay').hidden=true;level=stageIndex(i);s=state(level,trialCar<0?progress.selected:trialCar);s.trial=trialCar>=0;
- document.body.dataset.trial=String(s.trial);setGear('R');voiceDir=0;resetVoiceSegment();s.dist=clearance(s);s.entryDistance=s.dist;
+ document.body.dataset.trial=String(s.trial);setGear('R');voiceDir=0;resetVoiceSegment();s.dist=clearance(s);s.entryDistance=s.dist;s.run=newRun(s.level);
  document.querySelector('.goalTrack .zone').style.width=(s.level.tol/s.entryDistance*100)+'%';
- $('nearTarget').textContent=tr('S 级目标 ≤ ')+Math.floor(s.level.tol*20)+' cm';
- running=start;paused=false;replay=null;resultTimer=0;resultPaid=false;touchGas=false;manualDir=0;keyDir=0;keys.clear();$('stageTag').textContent=locationTitle(s.level)+' · '+compactLabel(level)+' / '+tr(s.level.label);document.body.dataset.theme=s.level.theme;$('stageName').textContent=s.trial?tr('试驾 · ')+tr(s.car.name):tr(s.level.name);updateCoins();$('impact').classList.remove('hit');$('quietstrip').classList.remove('show');if(renderer&&start){renderer.setLevel(s);renderer.restoreStage();}if(start){saveUI();hideModal();syncProcessor();notify(s.trial?tr('免费试驾 · 不消耗积分，不计入纪录'):stageBrief(s.level),2450);}refreshHud();}
+ const gauge=document.querySelector('.goalTrack');
+ gauge.style.setProperty('--edge',(1-s.level.tol/1.5)*88+'%');
+ gauge.style.setProperty('--gold',(1-s.run.gold/150)*88+'%');
+ const previous=lastStops.get(level);
+ $('lastStop').hidden=previous==null||previous>1.5;
+ $('lastStop').style.left=clamp(1-(previous||0)/1.5,0,1)*88+'%';
+ $('nearTarget').textContent=goldText(s.run);
+ running=start;paused=false;replay=null;resultTimer=0;resultPaid=false;touchGas=false;manualDir=0;keyDir=0;keys.clear();$('stageTag').textContent=locationTitle(s.level)+' · '+compactLabel(level)+' / '+tr(s.level.label);document.body.dataset.theme=s.level.theme;$('stageName').textContent=s.trial?tr('试驾 · ')+tr(s.car.name):tr(s.level.name);updateCoins();$('impact').classList.remove('hit');$('quietstrip').classList.remove('show');if(renderer&&start){renderer.setLevel(s);renderer.restoreStage();}if(start){saveUI();hideModal();syncProcessor();notify(s.trial?tr('免费试驾 · 不消耗积分，不计入纪录'):level===0&&mode==='touch'?tr('按住倒车，白针进金区时松手'):stageBrief(s.level),1900);}refreshHud();}
 function openModal(type,html){releaseMix();setSettings(false,false);resetDriveHeld();$('toast').classList.remove('show');toastUntil=0;document.body.dataset.replay='false';modal.dataset.type=type;if(type!=='voice')resetVoiceSegment();$('replayHUD').hidden=true;modalType=type;overlay.classList.remove('hidden');modal.innerHTML=html;app.inert=true;modal.scrollTop=0;modal.setAttribute('aria-label',modal.querySelector('h2')?.textContent||tr('驾驶辅助'));modal.focus({preventScroll:true});touchGas=false;manualDir=0;keyDir=0;keys.clear();}
 function hideModal(){
 releaseMix();delete document.body.dataset.lesson;player.stop();
@@ -644,6 +699,7 @@ function help(){
  paused=true;
  const touch=mode==='touch',inLobby=uiScreen==='lobby';
  const tips=touch?[
+  [tr('金区停车'),tr('靠近墙时，白针预估松开油门后的停车位置。进入金区就松手，冲进红区可能撞墙。停稳即过关，星星可分次收集。')],
   [tr('控制油门'),tr('按住「倒」开始移动，松开刹车。拖动力度滑杆可以慢慢挪车。')],
   [tr('转向调位'),tr('按住左右键边走边转。方向不合适时，切 D 挡前进调直，再切回 R 挡。')],
   [tr('紧急刹车'),tr('点「刹车」松开油门、回正车轮，给车辆留出减速距离。')]
@@ -673,12 +729,15 @@ function help(){
 }
 function resume(){paused=false;hideModal();if(mode==='mic')resetVoiceSegment();if(uiScreen==='lobby')updateCarPanel();}
 function pause(){if(!running||s.status!=='running'){return;}paused=true;s.v=0;resetDriveHeld();keys.clear();override=false;keyDir=0;openModal('pause',`<div class="label">PAUSED</div><h2>${tr("喘口气再来")}</h2><p>${tr("暂停期间车辆完全静止。")}</p><button class="cta" id="resume">${tr("继续倒车")}</button>${mode==='mic'?tr('<button class="cta secondary" id="pauseTune">调声控手感</button>'):''}<button class="cta secondary" id="restart">${tr("重新挑战本关")}</button><button class="cta secondary" id="menu">${tr("玩法说明")}</button><button class="cta secondary" id="pauseLobby">${tr("回到大厅")}</button>`);if($('pauseTune'))$('pauseTune').onclick=openMix;$('resume').onclick=resume;$('restart').onclick=()=>newGame();$('menu').onclick=()=>help();$('pauseLobby').onclick=showLobby;}
-function garage(){showLobby();}
+function garage(){
+ const next=s.awarded?.first;
+ showLobby();if(next)selectLobbyLevel(book.length);
+}
 function challengePanel(){if(s.status==='running'){paused=true;s.v=0;}let d=daily(),done=progress.daily===d.date,cleared=clearedCount();
- openModal('challenges',`<button class="close" id="challengeClose" aria-label="${tr("关闭")}">×</button><div class="challenge-overview"><div class="label">DRIVER CHALLENGES</div><h2>${tr("你的驾驶档案")}</h2><div class="challengeSummary"><div><small>${tr("已通关")}</small><b>${cleared}</b></div><div><small>${tr("累计成功")}</small><b>${progress.wins}</b></div><div><small>${tr("最高连胜")}</small><b>${progress.bestStreak}</b></div></div>
+ openModal('challenges',`<button class="close" id="challengeClose" aria-label="${tr("关闭")}">×</button><div class="challenge-overview"><div class="label">DRIVER · ${totalStars} ★</div><h2>${tr("你的驾驶档案")}</h2><div class="challengeSummary"><div><small>${tr("已通关")}</small><b>${cleared}</b></div><div><small>${tr("累计成功")}</small><b>${progress.wins}</b></div><div><small>${tr("最高连胜")}</small><b>${progress.bestStreak}</b></div></div>
  <div class="today"><div><span>${tr("今日挑战 ·")} ${done?tr('已完成'):tr('未完成')}</span><h3>#${numberOf(d.level)} · ${tr(stageAt(d.level).name)}</h3><p>${tr("获得")} ${d.target} ${tr("分 · 额外 +")}${d.reward} R</p></div><button id="dailyGo" class="cta">${done?tr('再挑战'):tr('去挑战')}</button></div></div><div class="challenge-details"><div class="label">${tr("DRIVER MEDALS · 成就")}</div>
  <div class="medalList">${medals.map(m=>{let val=Math.min(m.goal,m.val()),ok=progress.medals.includes(m.id);return `<div class="medalRow"><i>${ok?'✓':'◇'}</i><div><b>${tr(m.title)}</b><small>${tr(m.desc)}</small><div class="medalTrack"><em style="width:${val/m.goal*100}%"></em></div></div><span>${ok?tr('已领取'):val+'/'+m.goal}<small>+${m.reward} R</small></span></div>`}).join('')}</div>
- <button class="cta secondary" id="challengeBack">${tr("返回大厅")}</button><p class="caption2">${tr("成绩与奖励仅保存本机，无需登录。连续成功会获得额外 R 积分。")}</p></div>`);
+ <button class="cta secondary" id="challengeBack">${tr("返回大厅")}</button><p class="caption2 plate-caption"><b style="background:${plate().base};color:${plate().ink}">${plateTitle(plate())}</b> ${plateCaption()}</p></div>`);
  $('dailyGo').onclick=()=>{showLobby();selectLobbyLevel(d.level);};$('challengeClose').onclick=$('challengeBack').onclick=showLobby;}
 function showLevel(i){if(uiScreen==='lobby'){selectLobbyLevel(i);return;}if(i===level&&!paused&&running)return;newGame(i);}
 async function enableMic(){if(micStream||soundPending){disableMic();return;}player.stop();setMode('mic');soundPending=true;let ticket=++audioRequest;micStatus=tr('正在请求权限');updateMicUI();if(!navigator.mediaDevices?.getUserMedia){soundPending=false;micStatus=tr('此浏览器不支持麦克风');updateMicUI();notify(tr('请用 HTTPS 浏览器或触控模式'));return;}
@@ -802,9 +861,12 @@ function onKey(e){
  }
  if(form&&!escape)return;
  if(modalType){
+  if(modalType==='result'&&!e.repeat&&!button&&(k==='KeyR'||k==='Enter')){
+   e.preventDefault();$(k==='KeyR'||!$('next')?'again':'next').click();return;
+  }
   if(!escape||e.repeat)return;
   e.preventDefault();
-  if(modalType==='lesson')leaveLesson('lobby');else if(modalType==='mix')pause();else if(modalType==='voice')closeVoicePanel();else if(modalType==='result'||modalType==='challenges')showLobby();else resume();
+  if(modalType==='lesson')leaveLesson('lobby');else if(modalType==='mix')pause();else if(modalType==='voice')closeVoicePanel();else if(modalType==='result')garage();else if(modalType==='challenges')showLobby();else resume();
   return;
  }
  if(uiScreen==='lobby'){
@@ -832,9 +894,10 @@ function onKey(e){
  if(k==='Space'&&button&&button.matches(':focus-visible'))return;
  e.preventDefault();
  if(e.repeat)return;
- if(replay){if(escape||k==='Space')skipReplay();return;}
+ if(replay){if(k==='KeyR')newGame();else if(escape||k==='Space')skipReplay();return;}
  if(escape){pause();return;}
  if(k==='KeyR'){newGame();return;}
+ if(resultTimer>0)return;
  if(k==='KeyC'){setView([2,0,1][renderer.camMode]);return;}
  if(mode==='mic'&&(k.startsWith('Arrow')||renderer?.camMode===1&&['Space','KeyW','KeyA','KeyS','KeyD'].includes(k))){
   override=true;resetVoiceSegment();
@@ -869,6 +932,7 @@ function inputs(now,dt){readVolume(now,dt);let driver=renderer?.camMode===1,left
  }
  voiceDir=0;rtPhase='quiet';return brake;
 }
+const hintKeys=document.querySelectorAll('.touchrow .steer');
 function refreshHud(a=s){
  const d=Math.max(0,a.dist??s.dist),pose=a===s?s:{...s,...a,t:a.th??s.t};
  const g=replay?a.gear:gear,dir=replay?(a.command==='left'?-1:a.command==='right'?1:0):s.bendExit?0:s.bend?Math.sign(s.level.ramp.k):manualDir||keyDir||voiceDir;
@@ -907,16 +971,38 @@ function refreshHud(a=s){
  }
  $('goalfill').style.width=(clamp(1-d/s.entryDistance,0,1)*100).toFixed(1)+'%';
  const predScore=behind&&isParked(pose)?score(pose):0;
+ const cue=brakeCue(pose,s.run),gauge=document.querySelector('.goalTrack');
+ const near=!onRamp&&!replay&&cue.rest<=150;
+ gauge.classList.toggle('landing',near);
+ gauge.dataset.zone=cue.zone;
+ const teach=!near&&!replay&&!s.trial&&s.status==='running'&&g==='R'&&level===book.length&&level>=1&&level<=3;
+ const hint=s.run.hint=teach?steeringHint(s,s.run.hint):0;
+ for(const key of hintKeys)key.classList.toggle('suggested',hint===+key.dataset.dir);
+ $('nearTarget').classList.toggle('coaching',teach);
+ if(near){
+  $('landingPin').style.left=clamp((1-cue.rest/150)*88,0,98)+'%';
+  $('nearTarget').textContent=cue.zone==='red'?tr('刹车！'):cue.zone==='gold'&&closing?
+   (mode==='touch'?tr('现在松手！'):stopHint()):cue.zone==='gold'?tr('金区'):goldText(s.run);
+ }else if(teach){
+  $('nearTarget').textContent=hint<0?tr('← 向左倒'):hint>0?tr('向右倒 →'):tr('↓ 直倒');
+ }else if(!onRamp)$('nearTarget').textContent=goldText(s.run);
  $('liveGrade').textContent=predScore>0?tr('预估 ')+grade(predScore)+' · '+predScore+tr('分'):s.trial?tr('自由试驾'):progress.best[level]?tr('最佳 ')+progress.best[level]+tr('分'):tr('尚无纪录');
- $('liveGrade').classList.toggle('hot',predScore>=800);
+ const live=!replay&&!s.trial&&s.status==='running'&&!predScore;
+ if(live){
+  const ok=checkSkill(s.run,s);
+  const target=s.run.task==='dash'?Math.max(0,s.run.seconds-runTime(s.run,s)).toFixed(1)+' s':skillText(s.run);
+  $('liveGrade').textContent=(ok?'★ ':'☆ ')+target;
+  $('liveGrade').classList.toggle('hot',ok);
+ }else $('liveGrade').classList.toggle('hot',predScore>=800);
  const stop=mode==='touch'?tr('松开油门'):stopHint();
  const closeNow=closing&&d-braking<=s.level.tol;
  const tip=$('quietstrip');
  tip.classList.toggle('show',!replay&&s.status==='running'&&(s.quiet>0||closeNow||behind));
  tip.classList.toggle('danger',danger);
- if(s.quiet>0)$('quiettext').textContent=tr('正在停稳  ')+Math.max(0,1.3-s.quiet).toFixed(1)+' s';
+ if(s.quiet>0)$('quiettext').textContent=(s.dist*100<=s.run.gold?tr('★ 金区停稳  '):tr('正在停稳  '))+Math.max(0,1.3-s.quiet).toFixed(1)+' s';
  else if(g==='D')$('quiettext').textContent=tr('停稳后切回 R 挡');
  else if(danger)$('quiettext').textContent=tr('离墙过近 · ')+stop;
+ else if(closing&&cue.zone==='gold')$('quiettext').textContent=stop+tr(' · 金区');
  else if(!closing)$('quiettext').textContent=tr('调整车身位置和角度');
  else $('quiettext').textContent=stop+tr(' · 预计滑行 ')+Math.ceil(100*braking)+' cm';
  $('quietfill').style.width=clamp(s.quiet/1.3,0,1)*100+'%';
@@ -1016,6 +1102,14 @@ function openLesson(){
  openModal('lesson',`<div class="lesson-nav"><button id="lessonLang" class="text-button" lang="en">English</button><button id="lessonSkip" class="text-button">${tr("进入大厅")} <svg class="ico" aria-hidden="true"><use href="#i-go"/></svg></button></div>
   <section class="lesson-content">
    <div class="lesson-logo"><img src="${document.querySelector('.brand img').src}" alt="${tr("倒倒倒！停！")}" draggable="false"></div>
+   <div id="soloIntro" hidden><div class="lesson-kicker">SOLO &nbsp; / &nbsp; 01 — 07</div>
+    <h2>${tr('松手，刹进金区')}</h2>
+    <p>${tr('按住「倒」靠近墙，白针进金区时松手。')}</p>
+    <div class="demo-meter" aria-hidden="true"><i></i></div>
+    <div class="demo-keys"><span>${tr('倒车')}</span><span>★ ${tr('金区')}</span><span>${tr('撞墙')}</span></div>
+    <div class="intro-rule">${tr('停稳解锁下一关。每关三颗星，可分次拿。')}</div>
+   </div>
+   <div id="voiceLesson">
    <div class="lesson-kicker"><svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg> VOICE DRIVE</div>
    <h2 id="lessonTitle">${tr("试试声控倒车")}</h2>
    <p id="lessonInfo"></p>
@@ -1023,13 +1117,27 @@ function openLesson(){
    <div id="lessonMeterTrack" hidden><i id="lessonMeter"></i></div>
    <div id="lessonStatus" role="status"></div>
    <div class="lesson-tip">${tr("轻声微调，大声加速、加大转角。")}<br>${timingHint()} <strong>${stopCue()}</strong></div>
+   </div>
    <div class="lesson-actions">
+    <button class="text-button" id="tryVoice"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg> ${tr("试试声控")}</button>
     <button class="cta" id="lessonGo"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg> <span id="lessonGoText"></span></button>
-    <button class="text-button" id="lessonTouch"><svg class="ico" aria-hidden="true"><use href="#i-pad"/></svg> ${tr("用触控玩")}</button>
+    <button class="text-button" id="lessonTouch"><svg class="ico" aria-hidden="true"><use href="#i-pad"/></svg> ${welcome?tr("开始倒车"):tr("用触控玩")}</button>
    </div>
    <button id="lessonTune" class="text-button"><svg class="ico" aria-hidden="true"><use href="#i-tune"/></svg> ${tr("调声控手感")}</button>
   </section>`);
  document.body.dataset.lesson='true';paused=true;
+ const showIntro=()=>{
+  $('soloIntro').hidden=!welcome;
+  $('voiceLesson').hidden=$('lessonGo').hidden=$('lessonTune').hidden=welcome;
+  $('tryVoice').hidden=!welcome;
+  modal.dataset.intro=String(welcome);
+  modal.setAttribute('aria-label',welcome?tr('松手，刹进金区'):tr('试试声控倒车'));
+ };
+ showIntro();
+ $('tryVoice').onclick=()=>{
+  welcome=false;showIntro();$('lessonTouch').lastChild.textContent=' '+tr('用触控玩');
+  $('lessonGo').focus({preventScroll:true});
+ };
  $('lessonWords').onclick=async e=>{
   const button=e.target.closest('[data-sample]');if(!button||micStream||soundPending)return;
   const id=button.dataset.sample;
@@ -1064,6 +1172,7 @@ function switchLanguage(lesson){
 }
 function leaveLesson(where){
  if(modalType!=='lesson')return;
+ welcome=false;
  try{store.setItem('dao-first-v1','1');}catch{}
  voiceTest=false;practice='';player.stop();
  if(where==='lobby'&&!hadMic||where==='touch'||soundPending)disableMic();
@@ -1080,17 +1189,30 @@ function startResult(){
  // The live vehicle has stopped. A finished run cannot retain a drive command.
  s.impactSpeed=s.v;s.v=s.volume=s.steer=0;s.command='straight';s.braking=false;
  resetDriveHeld();resultPaid=true;running=false;touchGas=false;keys.clear();manualDir=0;voiceDir=0;resetVoiceSegment();s.award=0;s.bonuses=[];s.newBest=false;
+ if(!s.trial&&s.dist<=1.5)lastStops.set(level,Math.max(0,s.dist));
  if(s.trial){
   if(s.status==='parked')notify(tr('试驾完成 · ')+grade(s.score)+tr(' 级'),1350);
   else{$('impact').classList.add('hit');notify(tr(s.hit),1200);}
  }else if(s.status==='parked'){
+  const d=daily();
+  const award=s.awarded=settle(book,s.run,s);
+  const oldPlate=plate();
+  book=award.stamps;totalStars=starCount(book);
+  s.unlockedPlate=oldPlate!==plate();
+  if(s.unlockedPlate)renderer?.setClubPlate(plate());
   progress.wins++;progress.streak++;progress.bestStreak=Math.max(progress.bestStreak,progress.streak);s.newBest=s.score>(progress.best[level]||0);progress.best[level]=Math.max(progress.best[level]||0,s.score);progress.cleared[level]=true;
   let base=Math.max(10,Math.round(s.score/8)),streakBonus=Math.round(base*Math.min(.6,(progress.streak-1)*.12));s.award=base+streakBonus;if(streakBonus)s.bonuses.push(tr('连胜奖励 +')+streakBonus+' R');
-  let d=daily();if(d.level===level&&s.score>=d.target&&progress.daily!==d.date){progress.daily=d.date;s.award+=d.reward;s.bonuses.push(tr('今日挑战 +')+d.reward+' R');}
+  s.award+=award.bonus+award.extra;
+  if(award.extra)s.bonuses.push(tr('新星 +')+award.extra+' R');
+  if(award.bonus)s.bonuses.push(tr('巡回奖励 +')+award.bonus+' R');
+  if(d.level===level&&s.score>=d.target&&progress.daily!==d.date){progress.daily=d.date;s.award+=d.reward;s.bonuses.push(tr('今日挑战 +')+d.reward+' R');}
   for(let m of medals)if(!progress.medals.includes(m.id)&&m.val()>=m.goal){progress.medals.push(m.id);s.award+=m.reward;s.bonuses.push(tr(m.title)+' +'+m.reward+' R');}
-  progress.coins+=s.award;save();updateCoins();notify((s.newBest?tr('个人纪录！'):tr('停车成功！'))+' '+grade(s.score),1400);
+  progress.coins+=s.award;save();if(award.first)saveUI(book.length);updateCoins();notify((s.newBest?tr('个人纪录！'):tr('停车成功！'))+' '+grade(s.score),1400);
  }else{progress.streak=0;save();updateCoins();$('impact').classList.add('hit');notify(tr(s.hit),1400);try{navigator.vibrate?.(90)}catch{}}
- renderer?.burst(s,s.status==='parked');beginReplay(.35);}
+ renderer?.burst(s,s.status==='parked');
+ // Let the impact or confetti land, then offer retry. Full replay is optional.
+ resultTimer=.34;
+}
 function lastSeconds(){
  const end=s.history.at(-1)?.t??0;
  return s.history.filter(f=>f.t>=end-2.001);
@@ -1109,8 +1231,17 @@ view.addEventListener('wheel',e=>{if(!inspecting)return;e.preventDefault();setZo
 view.addEventListener('dblclick',()=>{if(uiScreen==='lobby'&&showroomMoved<5)inspectCar(!inspecting);});
 function replayFrame(){if(!replay?.frames.length)return s;let f=replay.frames,time=f[0].t+clamp(replay.elapsed/1.25,0,f.at(-1).t-f[0].t);let i=f.findIndex(v=>v.t>=time);if(i<0)i=f.length-1;let b=f[i],a=f[Math.max(0,i-1)],k=b.t===a.t?0:(time-a.t)/(b.t-a.t);return {x:a.x+(b.x-a.x)*k,z:a.z+(b.z-a.z)*k,h:a.h+(b.h-a.h)*k,th:a.th+(b.th-a.th)*k,v:a.v+(b.v-a.v)*k,steer:a.steer+(b.steer-a.steer)*k,dist:a.dist+(b.dist-a.dist)*k,volume:a.volume+(b.volume-a.volume)*k,command:a.command,gear:a.gear,braking:a.braking,rt:time};}
 function drawGraph(id,frames,playTime=null){const c=$(id);if(!c)return;let dpr=Math.min(devicePixelRatio,2),w=c.clientWidth||320,h=c.clientHeight||(id==='liveReplayGraph'?56:110);c.width=w*dpr;c.height=h*dpr;let g=c.getContext('2d');g.scale(dpr,dpr);g.fillStyle='#08172c66';g.fillRect(0,0,w,h);let left=5,right=w-5,top=7,bot=h-(id==='liveReplayGraph'?5:18);for(let i=0;i<4;i++){let y=top+i*(bot-top)/3;g.strokeStyle='#294360';g.beginPath();g.moveTo(left,y);g.lineTo(right,y);g.stroke();}if(!frames.length)return;let t0=frames[0].t,t1=frames.at(-1).t,maxD=Math.max(.6,...frames.map(f=>f.dist));function plot(key,color,max){g.strokeStyle=color;g.lineWidth=2;g.beginPath();frames.forEach((f,i)=>{let x=left+(f.t-t0)/Math.max(.01,t1-t0)*(right-left),y=bot-clamp(f[key]/max,0,1)*(bot-top);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();}plot('volume','#ffcf52',1);plot('dist','#65edd9',maxD);if(playTime!==null){let cursor=left+clamp((playTime-t0)/Math.max(.01,t1-t0),0,1)*(right-left);g.strokeStyle='#fff';g.lineWidth=1;g.beginPath();g.moveTo(cursor,top);g.lineTo(cursor,bot);g.stroke();}if(id!=='liveReplayGraph'){g.fillStyle='#a3bacf';g.font='10px system-ui';g.fillText(tr('-2 秒'),left,h-3);g.textAlign='right';g.fillText(tr('结算'),right,h-3);}}
+// Round up at the tenth of a cm so a just-missed goal never reads
+// as if it had already been reached.
+const reportCm=cm=>(Math.ceil(cm*10)/10).toFixed(1);
 function finishTips(win){
  if(win){
+  if(s.awarded){
+   if(s.unlockedPlate)return tr('解锁')+plateTitle(plate())+tr('，已自动装上。');
+   if(!(s.awarded.bits&1))return tr('再靠近 ')+reportCm(s.dist*100-s.run.gold)+tr(' cm 拿金区星。');
+   if(!(s.awarded.bits&2))return tr('还差一星 · ')+skillText(s.run);
+   return tr('三星集齐！')+'  '+tr('本关最佳 ')+progress.best[level]+tr('分');
+  }
   const d=s.dist*100;
   if(s.score>=900)return tr('贴墙停稳，距离控制得漂亮。');
   const angle=(s.level.truck?s.t:s.h);
@@ -1129,9 +1260,13 @@ function finishTips(win){
  return (mode==='touch'?tr('松开油门'):stopHint())+tr('后还会滑行。按刚才的速度，至少要留 ')+d+tr(' cm。');
 }
 function repaintReview(){
- if(modalType==='result')drawGraph('replayGraph',lastSeconds());
+ if(modalType==='result'&&$('replayGraph'))drawGraph('replayGraph',lastSeconds());
 }
 window.addEventListener('resize',()=>requestAnimationFrame(repaintReview));
+function routeSummary(award){
+ const next=nextReward(award.after);
+ return tr('本程 ')+award.after+'/21 ★'+(next?'　·　'+tr('再拿 ')+(next[0]-award.after)+' ★ +'+next[1]+' R':'　·　'+tr('三星集齐！'));
+}
 function finishModal(){
  const win=s.status==='parked',cm=Math.max(0,s.dist)*100,hasNext=win&&!s.trial;
  const badge=win?grade(s.score):'×',stage=(s.trial?tr('试驾 · ')+tr(s.car.name)+'　':'')+compactLabel(level)+' / '+tr(s.level.name);
@@ -1149,33 +1284,33 @@ function finishModal(){
    <div class="finish-head"><b class="letter-grade">${badge}</b><div><small>${win?(s.newBest?'PERSONAL BEST':'PARKING COMPLETE'):'COLLISION'}</small><h2>${title}</h2></div></div>
    <div class="final-values">
     <div><small>${tr("本次得分")}</small><strong>${win?s.score:0}</strong></div>
-    <div><small>${tr("车尾距墙")}</small><strong>${cm<10&&cm>0?cm.toFixed(1):Math.round(cm)}<em> cm</em></strong></div>
+    <div><small>${tr("车尾距墙")}</small><strong>${win?reportCm(cm):cm<10&&cm>0?cm.toFixed(1):Math.round(cm)}<em> cm</em></strong></div>
     <div><small>${thirdLabel}</small><strong>${thirdValue}<em> ${thirdUnit}</em></strong></div>
    </div>
    <p class="coach">${finishTips(win)}</p>
-   ${s.bonuses?.length?'<p class="winnings">'+s.bonuses.join('　')+'</p>':''}
-   <div class="last-run">
+   ${s.bonuses?.length?'<p class="winnings">'+s.bonuses.map(item=>'<span>'+item+'</span>').join('')+'</p>':''}
+   ${s.awarded?`<div class="stamp-line">${stampLine(s.run,s.awarded)}</div>`:`<div class="last-run">
     <div class="legend"><b>${tr("最后 2 秒")}</b><span>${tr("离墙距离")}</span><em>${tr('油门力度')}</em></div>
     <canvas id="replayGraph" aria-label="${tr("最后两秒的距离与油门变化")}"></canvas>
-   </div>
-   <div class="record-numbers">${s.trial?tr('试驾不计入积分、连胜或通关纪录。'):tr('本关最佳 ')+(progress.best[level]||0)+tr(' 分　 ·　连胜 ')+progress.streak+tr('　 ·　余额 ')+progress.coins+' R'}</div>
+   </div>`}
+   <div class="record-numbers">${s.awarded?routeSummary(s.awarded):s.trial?tr('试驾不计入积分、连胜或通关纪录。'):tr('本关最佳 ')+(progress.best[level]||0)+tr(' 分　 ·　连胜 ')+progress.streak+tr('　 ·　余额 ')+progress.coins+' R'}</div>
   </div>
   <div class="outcome-actions">
    <div class="finish-links">${link('goGarage','home',tr('大厅'))}${link('review','watch',tr('回放'))}${link('copy','copy',tr('复制成绩'))}</div>
-   <div class="finish-advance">${hasNext?tr('<button class="retry" id="again">再来一次</button>')+go('next',tr('下一关')):go('again',tr('再来一次'))}</div>
+   <div class="finish-advance">${hasNext?tr('<button class="retry" id="again">再来一次</button>')+go('next',tr('下一关')+' '+compactLabel(advance(level))):go('again',tr('再来一次'))}</div>
   </div>`);
  requestAnimationFrame(repaintReview);
  $('again').onclick=()=>newGame();
  $('goGarage').onclick=garage;
  $('copy').onclick=async()=>{
   let url=!location.hostname||location.hostname==='localhost'||location.hostname==='127.0.0.1'?'':' '+location.origin+location.pathname+'?stage='+numberOf(level);
-  const line=tr('《倒倒倒！停！》第 ')+numberOf(level)+tr(' 关 · ')+(s.trial?tr(s.car.name)+tr('试驾 · '):'')+tr(s.level.name)+' · '+(win?s.score+tr(' 分，车尾距墙 ')+cm.toFixed(1)+tr(' 厘米！'):tr(s.hit)+tr(' 你来试试？'))+url;
+  const line=tr('《倒倒倒！停！》第 ')+numberOf(level)+tr(' 关 · ')+(s.trial?tr(s.car.name)+tr('试驾 · '):'')+tr(s.level.name)+' · '+(win?s.score+tr(' 分，车尾距墙 ')+reportCm(cm)+tr(' 厘米！'):tr(s.hit)+tr(' 你来试试？'))+url;
   const sender=$('copy');
   try{await navigator.clipboard.writeText(line);sender.textContent=tr('已复制');}
   catch{sender.textContent=tr('复制不可用');}
  };
  if($('next'))$('next').onclick=()=>{const i=advance(level);if(!viewManual)setView(entryView(stageAt(i)),false);newGame(i);};
- $('review').onclick=()=>{hideModal();beginReplay(0);};
+ $('review').onclick=()=>{hideModal();if(renderer)renderer.finished=false;beginReplay(0);};
 }
 function walkerInput(){const outside=renderer?.camMode===0&&!modalType&&!paused&&running;
  let dx=lookDX,dy=lookDY;lookDX=lookDY=0;
@@ -1258,6 +1393,7 @@ function advanceDriving(dt,input,now,onScreen){
    if(input.clocked)continue;
   }
   step(s,slice,input);
+  observe(s.run,s);
   if(s.limit&&now-limitNotified>1800){limitNotified=now;notify(tr('已到调位区边缘，请挂 R 倒车'),1200);}
   if(s.status!=='running'){startResult();break;}
  }
@@ -1267,11 +1403,15 @@ if((settingsOpen||modalType==='lesson'||modalType==='mix')&&now-soundAt>45){soun
  if(toastUntil&&now>toastUntil){$('toast').classList.remove('show');toastUntil=0;}
  if(uiScreen==='lobby'){volume=micLevel;if(!showroomDrag&&!modalType&&!settingsOpen&&trackOrigin===null){if(orbiting)lobbyAngle+=.364*dt;else if(Math.abs(orbitSpeed)>.008){lobbyAngle+=orbitSpeed*dt;orbitSpeed*=Math.exp(-dt*9);}}if(inspecting)markView();try{renderer?.drawShowroom(stageAt(level).truck?-1:viewedCar,dt,lobbyAngle,!!showroomDrag,studioTheme??stageAt(level).theme);}catch(e){console.error('Showroom render',e);renderer=null;$('view').innerHTML=tr('<div class="error-ui">设备暂不支持 3D 预览，仍可选择车辆。</div>');}
 return;}
-if(running&&!paused&&s.status==='running'){advanceDriving(dt,input,now,true);}else if(replay){replay.elapsed+=Math.min(.19,dt);if(replay.elapsed>=replay.duration){replay=null;document.body.dataset.replay='false';finishModal();}}
+if(running&&!paused&&s.status==='running'){advanceDriving(dt,input,now,true);}
+ else if(resultTimer>0&&uiScreen==='play'&&!modalType){
+  resultTimer=Math.max(0,resultTimer-dt);
+  if(!resultTimer)finishModal();
+ }else if(replay){replay.elapsed+=Math.min(.19,dt);if(replay.elapsed>=replay.duration){replay=null;document.body.dataset.replay='false';finishModal();}}
  if(toastUntil&&now>toastUntil){$('toast').classList.remove('show');toastUntil=0;}
  $('skipReplay').hidden=!replay;if(modalType==='result'&&!renderer?.viewDirty)return;let anim=replay&&replay.elapsed>=0?replayFrame():s;if(anim===s&&s.status!=='running')anim={...s,v:0};try{renderer?.draw(s,dt,anim);}catch(e){console.error(e);renderer=null;$('view').innerHTML=tr('<div class="error-ui">3D 渲染已停止，请重新加载页面。</div>');}
  if(preparingStage){preparingStage=false;if(mode==='mic')resetVoiceSegment();}
- if(!modalType&&now-lastUI>50){lastUI=now;let replaying=!!replay&&replay.elapsed>=0;$('replayHUD').hidden=!replaying;if(replaying){volume=anim.volume??0;let remain=anim.rt===undefined?0:replay.frames.at(-1).t-anim.rt;$('replayclock').textContent='-'+Math.max(0,remain).toFixed(2)+' s';drawGraph('liveReplayGraph',replay.frames,anim.rt??0);}refreshHud(replaying?anim:s);$('gameVolFill').style.width=Math.round(micLevel*100)+'%';
+ if(!modalType&&(now-lastUI>50||running&&s.dist<2&&s.v>.02)){lastUI=now;let replaying=!!replay&&replay.elapsed>=0;$('replayHUD').hidden=!replaying;if(replaying){volume=anim.volume??0;let remain=anim.rt===undefined?0:replay.frames.at(-1).t-anim.rt;$('replayclock').textContent='-'+Math.max(0,remain).toFixed(2)+' s';drawGraph('liveReplayGraph',replay.frames,anim.rt??0);}refreshHud(replaying?anim:s);$('gameVolFill').style.width=Math.round(micLevel*100)+'%';
   if(micStream&&mode==='mic'){
    $('gameMicText').textContent=now<micCal?tr('安静校准…'):!healthyMic()?tr('麦克风中断'):
     rtPhase==='manual'?tr('手动接管'):motion.id?tr('正在行驶'):rtPhase==='braking'?tr('正在减速'):
@@ -1279,7 +1419,7 @@ if(running&&!paused&&s.status==='running'){advanceDriving(dt,input,now,true);}el
   }
  }
 }
-try{renderer=new ParkingRender($('view'));}catch(e){console.error('WebGL unavailable',e);$('view').innerHTML=tr('<div class="error-ui">当前设备不支持 WebGL 3D 渲染。请使用 Chrome、Safari 或微信内置浏览器重新打开。</div>');}
-newGame(level,false);$('venue').dataset.view='outside';$('sensitivity').value=Math.round(micSensitivity*100);$('sensvalue').textContent=$('sensitivity').value+'%';$('power').value=Math.round(power*100);$('powertext').textContent=$('power').value+'%';setMode(mode);showLobby();syncTuning();updateMicUI();if(firstVisit)openLesson();$('boot').hidden=true;requestAnimationFrame(frame);
+try{renderer=new ParkingRender($('view'));renderer.setClubPlate(plate());}catch(e){console.error('WebGL unavailable',e);$('view').innerHTML=tr('<div class="error-ui">当前设备不支持 WebGL 3D 渲染。请使用 Chrome、Safari 或微信内置浏览器重新打开。</div>');}
+newGame(level,false);$('venue').dataset.view='outside';$('sensitivity').value=Math.round(micSensitivity*100);$('sensvalue').textContent=$('sensitivity').value+'%';$('power').value=Math.round(power*100);$('powertext').textContent=$('power').value+'%';setMode(mode);showLobby();syncTuning();updateMicUI();if(firstVisit)openLesson();else if(!available(book,entryRequest))notify(tr('请先通过第 ')+numberOf(book.length)+(locale==='zh'?' 关':''));$('boot').hidden=true;requestAnimationFrame(frame);
 // Testable status; voice processing is entirely local, no remote transcription.
-window.__parkingStatus=()=>({screen:uiScreen,locale,settingsOpen,previewCar:viewedCar,lobbyAngle,inspecting,zoom,tilt,selected:progress.selected,initialView,sensitivity:micSensitivity,level,stage:numberOf(level),stageType:stageAt(level).type,venue:stageAt(level).scene,bend:s.bend,bendExit:!!s.bendExit,elevation:altitude(s.level,s.z),entryView:entryView(),cleared:clearedCount(),best:progress.best[level]||0,mode,trial:trialCar>=0,carIndex:s.carIndex,paused,running,modalType,micActive:!!micStream,worklet:!!featureNode,dist:s.dist,v:s.v,status:s.status,score:s.score,coins:progress.coins,owned:progress.owned.slice(),pos:[s.x,s.z,s.h,s.t],renderer:!!renderer,drawCalls:renderer?.renderer?.info?.render?.calls??0,view:['outside','cockpit','follow'][renderer?.camMode||0],gear,voiceDir,voiceTrained:!!voiceModel,voiceTraining:cal?.index??null,rtPhase,pack:profile,cfg:{...cfg},steer:s.steer,command:s.command,voiceLevel:micLevel,gate:micGate(),audioClock:!!audioInput,voiceStrength:motion.strength,braking:!!s.braking,rtCommand:motion.id,voiceRemainingMs:Math.round(motion.remaining(featureNode?rtReceived:performance.now())),lastInstruction,audioSession:captureSession,audioReady:!!healthyMic(),activeSpeech:!!rtVoice?.active,guide:{...s.guide},eyeHeight:1.60,voiceEpoch:rtVoice?.epoch??null});
+window.__parkingStatus=()=>({screen:uiScreen,frontier:numberOf(book.length),stars:totalStars,stageStars:starsAt(book,level),bonus:s.awarded?.bonus??0,task:s.run.task,gold:s.run.gold,skill:checkSkill(s.run,s),locale,settingsOpen,previewCar:viewedCar,lobbyAngle,inspecting,zoom,tilt,selected:progress.selected,initialView,sensitivity:micSensitivity,level,stage:numberOf(level),stageType:stageAt(level).type,venue:stageAt(level).scene,bend:s.bend,bendExit:!!s.bendExit,elevation:altitude(s.level,s.z),entryView:entryView(),cleared:clearedCount(),best:progress.best[level]||0,mode,trial:trialCar>=0,carIndex:s.carIndex,paused,running,modalType,micActive:!!micStream,worklet:!!featureNode,dist:s.dist,v:s.v,status:s.status,score:s.score,coins:progress.coins,owned:progress.owned.slice(),pos:[s.x,s.z,s.h,s.t],renderer:!!renderer,drawCalls:renderer?.renderer?.info?.render?.calls??0,view:['outside','cockpit','follow'][renderer?.camMode||0],gear,voiceDir,voiceTrained:!!voiceModel,voiceTraining:cal?.index??null,rtPhase,pack:profile,cfg:{...cfg},steer:s.steer,command:s.command,voiceLevel:micLevel,gate:micGate(),audioClock:!!audioInput,voiceStrength:motion.strength,braking:!!s.braking,rtCommand:motion.id,voiceRemainingMs:Math.round(motion.remaining(featureNode?rtReceived:performance.now())),lastInstruction,audioSession:captureSession,audioReady:!!healthyMic(),activeSpeech:!!rtVoice?.active,guide:{...s.guide},eyeHeight:1.60,voiceEpoch:rtVoice?.epoch??null});

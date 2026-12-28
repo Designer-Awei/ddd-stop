@@ -128,6 +128,14 @@ export class ParkingRender{
   this.showroom.environmentIntensity=night?.64:late?1.03:1.4;
   this.showroomTheme=theme;this.showroomDirty=true;this.renderer.shadowMap.needsUpdate=true;
  }
+ setClubPlate(tier){
+  this.clubPlate=tier;
+  this.player?.userData.setPlate?.(tier);
+  for(const model of this.showroomModels?.values()??[]){
+   model.children[0].children[0].userData.setPlate?.(tier);
+  }
+  this.showroomDirty=this.viewDirty=true;
+ }
  makeShowroomModel(carIndex){
   const cache=this.showroomModels,model=cache.get(carIndex);
   if(model){
@@ -137,7 +145,11 @@ export class ParkingRender{
   if(carIndex<0){
     let t=makeTruck();t.tractor.position.z=2.92;t.trailer.position.z=-1.73;
     content.add(t.tractor,t.trailer);
-  }else content.add(makeCar(cars[carIndex],carIndex));
+  }else{
+    const car=makeCar(cars[carIndex],carIndex);
+    if(this.clubPlate)car.userData.setPlate?.(this.clubPlate);
+    content.add(car);
+  }
   content.updateMatrixWorld(true);
   const b=new THREE.Box3().setFromObject(content,true),cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2;
   // Re-centre the physical footprint (especially articulated trucks), without
@@ -367,7 +379,7 @@ export class ParkingRender{
   }
   else if(level.theme===1&&!ramp){for(let zz of [3.0,road*.65]){let spot=new THREE.SpotLight(0xeacda6,22,13,.72,.65,1.55);spot.position.set(-level.side+.25,4.25,zz);spot.target.position.set(0,.02,zz+.8);this.parking.add(spot,spot.target);}}
  this.renderer.shadowMap.needsUpdate=true;this.lastShadow=[Infinity,Infinity,Infinity];
- if(truck){let t=makeTruck();this.player=t.tractor;this.trailer=t.trailer;this.parking.add(this.player,this.trailer);}else{this.trailer=null;this.player=makeCar(s.car,s.carIndex);this.parking.add(this.player);}this.driveLamps.attach(this.trailer??this.player);
+ if(truck){let t=makeTruck();this.player=t.tractor;this.trailer=t.trailer;this.parking.add(this.player,this.trailer);}else{this.trailer=null;this.player=makeCar(s.car,s.carIndex);if(this.clubPlate)this.player.userData.setPlate?.(this.clubPlate);this.parking.add(this.player);}this.driveLamps.attach(this.trailer??this.player);
  const dimensions=boxes(s);
  seatOnRoad(this.player,dimensions[0].w,dimensions[0].l);
  if(this.trailer)seatOnRoad(this.trailer,dimensions[1].w,dimensions[1].l);

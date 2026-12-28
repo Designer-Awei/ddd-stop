@@ -37,6 +37,17 @@ SAMPLE = """async duration => {
 }"""
 
 
+def seed_completed_stages(page, count):
+    """Use a real former-version save to reach later venues without a debug unlock."""
+    page.evaluate("""count=>{
+      const key='dao-parking-v1',stages=Array.from({length:count},(_,i)=>[String(i),711]);
+      const save={format:'ddd-stop',version:1,key,value:{stages,owned:[0],selected:0,coins:0}};
+      localStorage.setItem('ddd-stop:v1:'+key,JSON.stringify(save));
+    }""",count)
+    page.reload()
+    page.wait_for_function("n=>window.__parkingStatus?.().frontier===String(n+1)&&__parkingStatus().drawCalls>0",arg=count)
+
+
 def exercise(browser, url, args):
     page = browser.new_page(viewport={"width": 844, "height": 390}, device_scale_factor=2,
                             is_mobile=True, has_touch=True)
@@ -61,12 +72,12 @@ def exercise(browser, url, args):
     assert page.evaluate("__parkingStatus().locale") == "zh"
     tap("lessonSkip")
     tap("touchmode")
+    seed_completed_stages(page, 6)
     for stage in ([1, 2, 6] if not args.all else [1, 2, 6, 5, 4, 7, 3]):
         if stage != 1:
             tap("home")
         tap("trackPicker")
-        page.locator("#stageJump").fill(str(stage))
-        tap("jumpTo")
+        page.locator(f'[data-level="{stage-1}"]').tap()
         tap("trackConfirm")
         tap("startGame")
         page.wait_for_function("id=>__parkingStatus().stage===id&&__parkingStatus().running", arg=str(stage))
@@ -157,6 +168,14 @@ def check_layout(browser, url, english):
     page.on("console", lambda m: errors.append(m.text[:360]) if m.type == "error" else None)
     page.goto(url)
     page.wait_for_selector("#lessonSkip")
+    def tap(element):
+        page.locator("#" + element).tap()
+
+    if english:
+        tap("lessonLang")
+    tap("lessonSkip")
+    tap("touchmode")
+    seed_completed_stages(page, 5)
     page.evaluate("""async()=>{
       const C=(await import('./cockpit.mjs')).Cockpit,pose=C.prototype.pose;
       C.prototype.pose=function(...args){
@@ -165,16 +184,8 @@ def check_layout(browser, url, english):
       };
     }""")
 
-    def tap(element):
-        page.locator("#" + element).tap()
-
-    if english:
-        tap("lessonLang")
-    tap("lessonSkip")
-    tap("touchmode")
     tap("trackPicker")
-    page.locator("#stageJump").fill("6")
-    tap("jumpTo")
+    page.locator('[data-level="5"]').tap()
     tap("trackConfirm")
     tap("startGame")
     page.wait_for_function("()=>__parkingStatus().stage==='6'&&__parkingStatus().running")
@@ -241,7 +252,7 @@ def check_panels(browser, url, english):
     page.on("pageerror",lambda e:errors.append(str(e)))
     page.set_default_timeout(25000)
     page.goto(url,wait_until="load",timeout=60000)
-    page.wait_for_selector("#lessonGo")
+    page.wait_for_selector("#lessonSkip")
     lang="en" if english else "zh"
     def tap(key):
         page.locator("#"+key).tap()
@@ -270,15 +281,18 @@ def check_panels(browser, url, english):
             checked+=1
         page.set_viewport_size(dict(width=1280,height=720))
         page.wait_for_timeout(140)
+    audit("welcome")
+    tap("tryVoice")
     audit("lesson")
     tap("lessonSkip")
+    tap("micmode")
     audit("lobby","#lobbyUI,.header.lobby-only")
     tap("voiceSettings")
     audit("settings","#settingsPanel")
     tap("settingsDone")
+    seed_completed_stages(page, 5)
     tap("trackPicker")
-    page.locator("#stageJump").fill("6")
-    tap("jumpTo")
+    page.locator('[data-level="5"]').tap()
     audit("tracks","#trackPanel")
     tap("trackConfirm")
     tap("lobbyHelp")
@@ -373,7 +387,7 @@ def check_garage(browser, url, english):
     page.on("console", lambda m: errors.append(m.text[:300]) if m.type == "error" else None)
     page.set_default_timeout(30000)
     page.goto(url, wait_until="load", timeout=60000)
-    page.wait_for_selector("#lessonGo")
+    page.wait_for_selector("#lessonSkip")
 
     def tap(key):
         page.locator("#" + key).tap()
@@ -488,9 +502,9 @@ def check_garage(browser, url, english):
     page.locator("#vehicleChart").tap()
     assert not page.locator("#statSpeed").is_visible()
     tap("exitStudio")
+    seed_completed_stages(page, 2)
     tap("trackPicker")
-    page.locator("#stageJump").fill("3")
-    tap("jumpTo")
+    page.locator('[data-level="2"]').tap()
     tap("trackConfirm")
     tap("inspectCar")
     assert page.locator("#carNext").is_disabled() and not page.locator("[data-car]:visible").count()
@@ -514,7 +528,7 @@ def check_garage(browser, url, english):
         page.reload()
         page.wait_for_function("()=>window.__parkingStatus?.().drawCalls>0")
         st = stats()
-        assert st["stage"] == "5" and st["best"] == 672 and st["cleared"] == 4
+        assert st["stage"] == st["frontier"] == "2" and st["cleared"] == 1
         assert st["cfg"]["duration"] == 2.1 and st["locale"] == ("en" if english else "zh")
         return st
 
@@ -551,11 +565,113 @@ def check_garage(browser, url, english):
     return failures, errors
 
 
+def check_career(browser, url, english):
+    """Drive from a clean profile, with no access to the game's mutable state."""
+    page = browser.new_page(viewport={"width": 393, "height": 869}, device_scale_factor=2,
+                            is_mobile=True, has_touch=True)
+    page.set_default_timeout(30000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: errors.append(m.text[:180]) if m.type == "error" else None)
+
+    def stats():
+        return page.evaluate("__parkingStatus()")
+
+    def tap(element):
+        page.locator("#"+element).tap()
+
+    def result():
+        page.wait_for_function("()=>__parkingStatus().modalType==='result'")
+
+    def inspect_map(n):
+        assert stats()["stage"] == stats()["frontier"] == str(n)
+        tap("trackPicker")
+        assert page.locator('[data-level]:enabled').count() == n
+        assert page.locator(f'[data-level="{n}"]').is_disabled()
+        assert page.locator("#nextStages").is_disabled()
+        page.keyboard.press("ArrowDown")
+        assert stats()["stage"] == str(n)
+        tap("trackConfirm")
+
+    page.goto(url+"?stage=12345678901234567890123")
+    page.wait_for_selector("#lessonTouch")
+    if english:
+        tap("lessonLang")
+    assert stats()["stage"] == "1"
+    tap("lessonTouch")
+    page.wait_for_function("()=>__parkingStatus().running")
+    assert not stats()["micActive"] and stats()["mode"] == "touch"
+    cdp = page.context.new_cdp_session(page)
+    box = page.locator("#gas").bounding_box()
+    pt = dict(x=box["x"]+box["width"]/2, y=box["y"]+box["height"]/2)
+    cdp.send("Input.dispatchTouchEvent", dict(type="touchStart", touchPoints=[pt]))
+    page.wait_for_function("()=>document.querySelector('.goalTrack.landing[data-zone=gold]')!==null")
+    cdp.send("Input.dispatchTouchEvent", dict(type="touchEnd", touchPoints=[]))
+    result()
+    win = stats()
+    assert win["stars"] == 3 and win["frontier"] == "2" and win["coins"] > 0, win
+    tap("review")
+    tap("skipReplay")
+    result()
+    assert stats()["coins"] == win["coins"]
+    page.reload()
+    page.wait_for_function("()=>window.__parkingStatus?.().drawCalls>0")
+    assert stats()["stars"] == 3 and stats()["coins"] == win["coins"]
+    inspect_map(2)
+    tap("dailyLobby")
+    assert int(stats()["stage"]) <= 2
+    tap("challenges")
+    tap("dailyGo")
+    assert int(stats()["stage"]) <= 2
+    tap("trackPicker")
+    page.locator('[data-level="0"]').tap()
+    tap("trackConfirm")
+    tap("startGame")
+    page.keyboard.down("ArrowDown")
+    result()
+    page.keyboard.up("ArrowDown")
+    assert stats()["status"] == "crashed" and stats()["frontier"] == "2"
+    assert page.locator("#next").count() == 0
+    tap("again")
+    page.keyboard.down("ArrowDown")
+    page.wait_for_function("()=>__parkingStatus().dist<.39")
+    page.keyboard.up("ArrowDown")
+    result()
+    assert stats()["stars"] == 3 and stats()["frontier"] == "2" and stats()["bonus"] == 0
+    assert ("New stars" if english else "新星") not in page.locator(".report").inner_text()
+    tap("next")
+    page.wait_for_function("()=>__parkingStatus().running&&__parkingStatus().stage==='2'")
+    page.wait_for_selector('.steer[data-dir="-1"].suggested')
+    tap("home")
+    page.goto(url+"?stage=600")
+    page.wait_for_function("()=>window.__parkingStatus?.().drawCalls>0")
+    inspect_map(2)
+    # A trial may finish successfully but cannot earn stars, coins, or a route unlock.
+    tap("trackPicker")
+    page.locator('[data-level="0"]').tap()
+    tap("trackConfirm")
+    page.locator('[data-car="1"]').tap()
+    before = stats()["coins"]
+    tap("startGame")
+    assert stats()["trial"]
+    page.keyboard.down("ArrowDown")
+    page.wait_for_function("()=>__parkingStatus().dist<.5")
+    page.keyboard.up("ArrowDown")
+    result()
+    assert stats()["status"] == "parked" and stats()["coins"] == before
+    assert stats()["stars"] == 3 and page.locator("#next").count() == 0
+    page.close()
+    assert not errors, errors
+    print("Career passed", "en" if english else "zh", "first stop", round(win["dist"], 3),
+          "replay, gates, daily, retry, crash, trial, reload", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cpu", type=int, choices=[1, 2, 4, 6], default=1)
     parser.add_argument("--all", action="store_true", help="Visit all seven venue types")
     parser.add_argument("--layout", action="store_true", help="Check 24 sizes, three views and two input methods")
+    parser.add_argument("--career", action="store_true", help="Play the career from first launch")
     parser.add_argument("--garage", action="store_true", help="Check carousel, radar, trial, purchase and reload")
     parser.add_argument("--panels", action="store_true", help="Check menus, dialogs and controls in 24 viewports")
     parser.add_argument("--english", action="store_true", help="Switch the layout test to English")
@@ -571,7 +687,9 @@ def main():
             browser = pw.chromium.launch(headless=True, args=flags)
             try:
                 url = f"http://127.0.0.1:{server.server_port}/"
-                if args.garage:
+                if args.career:
+                    check_career(browser, url, args.english)
+                elif args.garage:
                     failures, errors = check_garage(browser, url, args.english)
                     assert not failures and not errors
                 elif args.panels:

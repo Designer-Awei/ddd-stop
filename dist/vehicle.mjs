@@ -1401,10 +1401,20 @@ export function makeCar(info,style=0,parked=false){
   const [x,,z]=face(end,0,y,.039);cube(g,glassEdge,0,y,z,.149,.064,.019,.008);
   for(const k of [-1,1])tube(g,k===1?white:tangerine,[[k*.032+.02,y+.02,z+end*.013],[k*.032-.012,y,z+end*.013],[k*.032+.02,y-.020,z+end*.013]],.006,6);
  }
- const plate=stamp((c,w,h)=>{
-  c.fillStyle='#f5f1df';c.fillRect(0,0,w,h);c.fillStyle='#163553';c.fillRect(0,0,58,h);
+ const paintPlate=(c,w,h,styleSet)=>{
+  c.fillStyle=styleSet?.base??'#f5f1df';c.fillRect(0,0,w,h);c.fillStyle=styleSet?.ink??'#163553';c.fillRect(0,0,58,h);
   c.font='900 99px Arial';c.textAlign='center';c.fillText(['REV  01','RS  02','CLUB  03','GT  04','POP  05','RX  06','TOUR  07','SPY  08','4X4  09','ION  10'][style],284,103,416);
- },512,128);
+  if(styleSet?.stars){
+   c.fillStyle=styleSet.base;c.font='900 43px Arial';c.fillText('★',29,56,48);
+   c.font='900 35px Arial';c.fillText(styleSet.stars,29,103,48);
+  }
+ };
+ const plate=stamp(paintPlate,512,128);
+ if(!parked)g.userData.setPlate=styleSet=>{
+  const canvas=plate.map.image;
+  paintPlate(canvas.getContext('2d'),512,128,styleSet);
+  plate.map.needsUpdate=true;
+ };
  function withPlate(end,y){
   const z=sport?face(end,0,y,.029)[2]:end*(L+.033);
   cube(g,black,0,y,z,.474,.139,.032,.011);

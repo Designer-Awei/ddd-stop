@@ -125,15 +125,12 @@ body[data-lesson] .overlay{display:block;backdrop-filter:none;background:none;pa
  .lesson-tip{margin:.4em 0 .7em}
  #lessonWords{margin:.46em 0}
 }
-/* Address a stage directly without building a long scroll list. */
+/* Each career route contains all seven venues. */
 #stageSearch{display:flex;align-items:center;gap:.75em;border-bottom:1px solid var(--line);padding-bottom:.7em}
 #stageSearch .ico{width:1.27em;height:1.27em}
 #stageSearch .icon-btn{background:#b4d8ff12;width:2.47em;height:2.47em}
 #stageSearch button:disabled{opacity:.32}
 #prevStages svg{transform:rotate(180deg)}
-#stageSearch label{color:var(--quiet);margin-left:auto}
-#stageJump{min-width:2em;width:6em;flex:1;max-width:12em;cursor:text;font:800 1.12em var(--num);padding:.36em .4em;text-align:center;background:#07192e;border-radius:.2em;user-select:text}
-#jumpTo{font-weight:800;color:var(--aqua);min-height:2.6em;margin-right:auto}
 #missionNum[data-digits="3"]{font-size:.80em}
 #missionNum[data-digits="4"]{font-size:.70em}
 #missionNum[data-digits="5"]{font-size:.55em}
@@ -441,4 +438,85 @@ html[lang=en] #game .gas small{font-size:max(10px,.53em)}
  #lessonWords small{font-size:.82em}
  #lessonTune{height:32px;min-height:32px}
  .lesson-actions button{height:36px}
+}
+
+/* The first drive teaches the same moving stop marker as the race. */
+#soloIntro h2{font-size:clamp(2em,3.6vw,3.65em);font-weight:950;letter-spacing:-.035em;line-height:1.2;margin:.38em 0;transform:skew(-6deg)}
+#soloIntro p{font-size:1.12em;font-weight:700;color:#f4f7ff}
+.intro-rule{color:#c9dcec;margin:1.2em 0 1.5em}
+#modal[data-intro=true] #lessonTouch{order:-1;min-width:53%;min-height:3em;padding:.65em 1em;background:linear-gradient(110deg,#ffe580,#ffb928);color:#112743;font-size:1.25em;clip-path:polygon(7% 0,100% 0,93% 100%,0 100%);text-shadow:none;font-weight:900}
+#modal[data-intro=true] #lessonTouch .ico{width:1.3em}
+#tryVoice{font-size:1.02em;white-space:nowrap;min-height:3em}
+.demo-meter,.goalTrack.landing{--edge:41%;--gold:63%;background:linear-gradient(90deg,#5c7594 0 var(--edge),#39bba6 var(--edge) var(--gold),#ffcf52 var(--gold) 88%,#f04c26 88%);position:relative;transform:skewX(-14deg)}
+.demo-meter{height:.67em;margin:2.2em 0 .72em}
+.demo-keys{display:flex;justify-content:space-between;font-size:.9em;font-weight:750}
+.demo-keys span:nth-child(2){margin:0 .76em 0 auto;color:var(--sun)}
+.demo-keys span:nth-child(3){color:#ffa58c}
+.demo-meter i,#landingPin,#lastStop{position:absolute;left:80%;width:.34em;height:calc(100% + .67em);top:-.335em;transform:translateX(-50%);background:white;box-shadow:0 1px 5px #00112c99;border-radius:1px}
+.demo-meter i:before,#landingPin:before{content:'';position:absolute;bottom:calc(100% + 1px);left:50%;transform:translateX(-50%);border:solid transparent;border-width:.44em .39em 0;border-top-color:white}
+.demo-meter i{animation:brakeDemo 3.2s cubic-bezier(.45,0,.45,1) infinite}
+@keyframes brakeDemo{0%,8%{left:2%;opacity:0}13%{opacity:1}68%,94%{left:80%;opacity:1}100%{left:80%;opacity:0}}
+#landingPin,#lastStop{display:none}
+#lastStop{background:#d5faffaa;height:140%;top:-20%;width:2px;box-shadow:none}
+.goalTrack.landing #landingPin,.goalTrack.landing #lastStop{display:block}
+.goalTrack.landing{height:clamp(6px,.75em,14px)}
+.goalTrack.landing #goalfill,.goalTrack.landing .zone{display:none}
+.goalTrack.landing[data-zone=gold]+div #nearTarget{color:#ffdf6c}
+.goalTrack.landing[data-zone=red]+div #nearTarget{color:#ff9478}
+#nearTarget{white-space:nowrap}
+#nearTarget.coaching{color:var(--sun);font-size:1.16em;font-weight:900;text-shadow:0 1px 4px #001529}
+.touchrow .steer.suggested{border-color:#ffdc75;color:#ffdf77;box-shadow:0 0 0 2px #ffca45,0 0 .95em #ffc44d77}
+.touchrow .steer.suggested.pressed{color:#07213a}
+.career-star{display:inline-block;height:1.08em;width:1.08em;fill:#64829d50;stroke:#86aaca;stroke-width:1.5;stroke-linejoin:round;vertical-align:middle}
+.career-star.lit{fill:#ffd45a;stroke:#ffd45a}
+.star-row,.stamp-line,.stamp-line span,#routeStars,.stage-actions{display:inline-flex;align-items:center;gap:.22em;white-space:nowrap}
+#routeBadge{margin-bottom:.3em;font-size:.26em}
+#routeStars{font:800 1.2em var(--num);color:var(--sun);margin-right:auto}
+#routeReward{font:800 1em var(--num);color:var(--aqua);white-space:nowrap}
+#trackPanel{gap:min(1.25vh,1em);padding-block:max(1.1em,env(safe-area-inset-top)) max(1.1em,env(safe-area-inset-bottom))}
+#trackPanel .map-list{gap:0}
+#trackPanel .map-btn{padding-block:min(.54vh,.38em)}
+.map-btn:disabled{color:#92a7bf;transform:none}
+.map-btn:disabled .map-num{opacity:.6;filter:grayscale(.7)}
+.map-best{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}
+.map-best small{color:#bdcde0;font:.96em var(--num);margin-top:.2em}
+.map-best .ico{height:1.28em;width:1.28em}
+.stage-actions{justify-content:space-between;gap:1em}
+#toFrontier{font-size:.94em;color:var(--aqua);min-height:2.8em}
+#toFrontier:disabled{color:#b5c8de}
+#trackConfirm{width:54%;justify-content:space-between;white-space:nowrap;min-height:2.82em}
+.modal p.winnings{display:flex;flex-wrap:wrap;gap:.15em .9em}
+.modal p.winnings span{white-space:nowrap}
+.stamp-line{display:flex;gap:.66em 1.16em;flex-wrap:wrap;font-size:.97em;font-weight:750;border-block:1px solid #b7defa30;padding:.84em 0}
+.stamp-line span{gap:.38em;color:#9caec5}
+.stamp-line .hit{color:var(--sun)}
+.stamp-line .previous{color:#d6e6f8}
+.stamp-line svg{height:1.3em;width:1.3em}
+.plate-caption b{display:inline-block;padding:.16em .65em;border-radius:.24em;margin-right:.6em;letter-spacing:.05em}
+@media(orientation:portrait){
+ #soloIntro h2{font-size:clamp(27px,8vw,49px)}
+ #soloIntro{margin-bottom:1.2em}
+ #modal[data-intro=true]{padding-bottom:5vh}
+ #modal[data-intro=true] .lesson-content{max-width:36em;margin-inline:auto}
+}
+@media(orientation:landscape) and (max-height:630px){
+ #trackPanel{gap:.42em;padding-block:max(9px,env(safe-area-inset-top)) max(9px,env(safe-area-inset-bottom))}
+ #trackPanel .map-btn{padding-block:.15em}
+ #trackPanel .mission-brief{font-size:.9em;min-height:2.5em;padding-top:.4em}
+ #trackPanel .mission-brief p{display:none}
+ .stage-actions{margin-top:auto}
+ .stage-actions #trackConfirm{min-height:2.5em;padding-block:.42em;width:45%}
+ .stamp-line{padding:.42em 0;gap:.33em .76em}
+}
+@media(orientation:portrait) and (max-height:730px){
+ #trackPanel{font-size:clamp(11.5px,1.94vh,14px);gap:.48em}
+ #trackPanel .map-btn{padding-block:.18em}
+ #trackPanel .mission-brief p{min-height:0}
+ #trackPanel .mission-brief{padding-top:.5em}
+ #trackPanel .map-num{font-size:1.38em}
+ #trackPanel h2{font-size:1.5em}
+ #trackPanel .map-name{font-size:1.06em}
+ #soloIntro .demo-meter{margin-top:1.2em}
+ #soloIntro .intro-rule{margin:.8em 0}
+ .stamp-line{padding:.56em 0;gap:.6em}
 }

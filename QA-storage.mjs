@@ -9,7 +9,7 @@ s=createSaveStore({localStorage:local});await s.ready;
 assert.deepEqual(JSON.parse(s.getItem(key)),makeProgress());assert.equal(s.getItem('dao-language-v1'),'en');
 assert.equal(local.getItem(key),raw);
 const saved=JSON.parse(local.getItem(keyFor(key)));assert.equal(saved.version,1);assert.equal(saved.value.stages.length,3);assert(!('cleared' in saved.value));
-const changed={...makeProgress(),coins:97};
+const changed={...makeProgress(),career:{version:1,stamps:'2'},dayJob:{date:'2026-12-28',level:1},coins:97};
 assert(await s.setItem(key,JSON.stringify(changed)));
 s=createSaveStore({localStorage:local});await s.ready;
 assert.deepEqual(JSON.parse(s.getItem(key)),changed);

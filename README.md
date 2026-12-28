@@ -1,14 +1,23 @@
-# 倒倒倒！停！ · V15
+# 倒倒倒！停！ · V16
 
-[在线试玩](https://reverse-stop-mic-parking.dapperglass16.chatgpt.site) · [声控驾驶](docs/声控说明.md) · [V15 验收记录](docs/QA-V15.md)
+[在线试玩](https://reverse-stop-mic-parking.dapperglass16.chatgpt.site) · [声控驾驶](docs/声控说明.md) · [V16 验收记录](docs/QA-V16.md)
 
 在滨海、地库、物流港、单向窄径、高层停车场、螺旋停车楼和午夜场挑战倒车。关卡按固定种子和关号生成。同一关号对应相同的路线与障碍。默认中文，可切换英文。十款乘用车可选，半挂车仅在指定关卡使用。
+
+## 单人生涯
+
+先试一脚刹车。按住「倒」接近墙面，白针表示现在松手预计能停到哪里。绿色能安全停下，金色能拿精度星，红色会有撞墙风险。车身还要在车位内摆正。重试时，刻度上会保留上一次的近墙落点。
+
+- 每次正式停稳就解锁下一关。已过关可重玩。分享链接和今日挑战遵循自己的解锁进度。旧档保留车辆、积分和历史分数，从第一个未通过的关卡继续推进。
+- 每关有停车、金区和技巧三颗星，可以分次收集。首次拿到每颗额外星奖励 25 R。每七关为一程，各程累计 7、14、21 星依次奖励 60、120、240 R。新星和巡回奖励只领一次。
+- 不同场地可以挑战一把倒入、对齐车尾、控制挂车折角、全程不前进、限时入位、连续下坡和末米慢行。限时从起步开始，最后停稳的等待时间不计入。累计 3、9、14、21、42 星会自动换上新车牌。
+- 首次进入第 2 到 4 关时，根据车身姿态提示方向。靠近墙面后切回停车刻度。可在结算页回放最后两秒，按 R 重试，成功后按 Enter 继续。
 
 ## 开始游戏
 
 在项目根目录运行 `python -m http.server 8765 --bind 127.0.0.1 --directory dist`，打开 [本机试玩](http://localhost:8765/)。浏览器需支持 WebGL 2，使用麦克风需本机地址或 HTTPS 和设备授权。
 
-- 首次进入可试听五条口令，允许麦克风后先安静约 1 秒完成环境校准。试音时车辆静止。
+- 新玩家可以直接触控开局。点「试试声控」可试听五条口令，允许麦克风后先安静约 1 秒完成环境校准。试音时车辆静止。
 - 说「左」「右」「倒」或「前进」，识别即执行，默认 1.0 秒。在声控设置可调至 0.4 到 3.0 秒。重复口令重新计时，新口令立即接替，超时回正减速。音量只控制车速和转角。说「停」「挺」或点「刹车」立即开始减速，请预留滑行距离。英文口令为 back、forward、left、right 和 stop。
 - 触控按住行驶，松开刹车。方向键 ↓ 倒车、↑ 前进、← → 转向，C 切换视角，R 重试。挂 R 挡在目标区停稳 1.3 秒后得分。
 
@@ -22,13 +31,15 @@
 
 运行 `python -X utf8 build_release.py` 生成单文件 HTML 和 ZIP，检查运行目录、HTML、ZIP 与解压总量均低于 10,000,000 字节。直接托管时只需发布 dist 目录。
 
-用 Node.js 运行根目录各 QA*.mjs。全量关卡检查运行 `node QA-courses.mjs 50000 1000`。安装 Python Playwright 和 Chromium 后可运行 `python QA-voice-browser.py`，可附加 `--file`、`--english`、`--mobile`。脚本使用内置合成示范和浏览器音频流，无需物理麦克风。
+用 Node.js 运行根目录各 QA*.mjs。批量关卡检查运行 `node QA-courses.mjs 50000 1000`。加 `--stars` 验证同一组场地和车辆达成三星。安装 Python Playwright 和 Chromium 后可运行 `python QA-voice-browser.py`，可附加 `--file`、`--english`、`--mobile`。脚本使用内置合成示范和浏览器音频流，无需物理麦克风。
 
 运行 `python QA-render-browser.py --all` 检查七种场地和三种视角，附加 `--cpu 4` 可模拟 CPU 降速。输出为浏览器动画帧间隔和主视图绘制调用数。移动视口、触摸和降速由桌面 Chromium 模拟，实际设备结果会不同。
 
 使用 `python QA-voice-browser.py --mobile --calibrate` 走完中文训练、单独重录左右、重载与驾驶。音频只用游戏自带的示范音。
 
-使用 `python QA-render-browser.py --panels` 检查 24 种视口的九个主要界面是否溢出、遮挡或无法点击。支持追加 `--english`。电脑横屏随窗口缩放，手机默认使用竖屏布局，进入全屏时保留设备当前方向。
+使用 `python QA-render-browser.py --career` 从新档实际开车，检查逐关解锁、失败重试、回放、试驾和重载。可加 `--english`。
+
+使用 `python QA-render-browser.py --panels` 检查 24 种视口的十个主要界面是否溢出、遮挡或无法点击。支持追加 `--english`。电脑横屏随窗口缩放，手机默认使用竖屏布局，进入全屏时保留设备当前方向。
 
 使用 `python QA-render-browser.py --layout` 检查 24 种视口的按钮命中、挡位切换、后视镜和倒车屏遮挡，附加 `--english` 切换英文。此检查使用 Chromium 的模拟音频输入。
 
@@ -36,7 +47,8 @@
 
 ## 项目结构
 
+- dist/career.mjs 负责进度、技巧、停车提示、奖励与车牌。
 - dist/courses.mjs、road.mjs 负责关卡生成和道路坡度。city.mjs、buildings.mjs、materials.mjs、traffic.mjs 负责场景和材质。
 - dist/command-pack.mjs、voice-worklet.mjs、voice.mjs 负责本地识别。voice-drive.mjs 保存当前驾驶动作，physics.mjs 计算车辆运动。
 - dist/save-store.mjs 负责版本化存档、旧档迁移和本机存储适配。微信、抖音和小红书只做过模拟接口测试，尚未在真实宿主验收。进度保存在当前设备。
-- [V14 验收记录](docs/QA-V14.md) · [V13 验收记录](docs/QA-V13.md) · [V12 验收记录](docs/QA-V12.md) · [V11 声控验收](docs/QA-V11.md) · [V10 场景与存档记录](docs/QA-V10.md) · [素材来源](dist/assets/SOURCES.txt) · [Three.js 许可](dist/vendor/THREE-LICENSE.txt)
+- [V15 验收记录](docs/QA-V15.md) · [V14 验收记录](docs/QA-V14.md) · [V13 验收记录](docs/QA-V13.md) · [V12 验收记录](docs/QA-V12.md) · [V11 声控验收](docs/QA-V11.md) · [V10 场景与存档记录](docs/QA-V10.md) · [素材来源](dist/assets/SOURCES.txt) · [Three.js 许可](dist/vendor/THREE-LICENSE.txt)

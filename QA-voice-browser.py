@@ -70,7 +70,8 @@ def run(p, url, lang, mobile):
     p.add_init_script(INPUT)
     p.set_default_timeout(15000)
     p.goto(url, wait_until="load", timeout=60000)
-    p.wait_for_selector("#lessonGo")
+    p.wait_for_selector("#tryVoice")
+    p.locator("#tryVoice").click()
 
     def status():
         return p.evaluate("window.__parkingStatus()")
@@ -267,6 +268,10 @@ def run(p, url, lang, mobile):
     delay=sorted(p.evaluate("qa.delay"))
     p.reload()
     until("a.screen==='lobby' && a.renderer && !a.modalType")
+    assert status()["frontier"]==status()["stage"]=="2"
+    press("#trackPicker")
+    press('[data-level="0"]')
+    press("#trackConfirm")
     saved=status()
     assert saved["best"]==parked["best"] and saved["coins"]==parked["coins"]
     assert saved["locale"]==saved["pack"]==lang
@@ -315,6 +320,7 @@ def calibrate(p, url, mobile):
 
     tasks = [("left","左")]*3 + [("right","右")]*3 + [("reverse","倒")]*2 + [("forward","前进")]*2 + [("stop","停")]*2
     tap("lessonSkip")
+    tap("micmode")
     tap("voiceSettings")
     tap("enableSpeech")
     p.wait_for_selector("#trainVoice")
@@ -350,7 +356,7 @@ def main():
     server=ThreadingHTTPServer(("127.0.0.1",0),partial(Handler,directory=str(ROOT/"dist")))
     threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
-        target=(ROOT/"倒倒倒停-V15.html").as_uri() if args.file else f"http://127.0.0.1:{server.server_port}/"
+        target=(ROOT/"倒倒倒停-V16.html").as_uri() if args.file else f"http://127.0.0.1:{server.server_port}/"
         with sync_playwright() as pw:
             b=pw.chromium.launch(headless=True,args=["--enable-gpu","--enable-webgl"])
             w,h=(390,844) if args.mobile else (1000,600)

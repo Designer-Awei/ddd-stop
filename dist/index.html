@@ -41,7 +41,7 @@
     </div>
     <div class="hudright"><div id="speed">0.0 <span>km/h</span></div><div id="direction" class="direc">方向 / 正</div><div id="liveGrade" class="gradehud">目标 S</div><div id="alignmeter" class="direc alignmeter" hidden>车尾偏移 0 cm</div></div>
   </div>
-  <div class="goalbar match-only"><div class="goalTrack"><i id="goalfill"></i><div class="zone"></div></div><div><span id="nearTarget">S 级 · 极限贴墙</span><div id="rampCue" hidden><strong id="curveAdvice"></strong><span id="deckMeter"></span></div></div></div>
+  <div class="goalbar match-only"><div class="goalTrack"><i id="goalfill"></i><div class="zone"></div><span id="lastStop" hidden></span><span id="landingPin"></span></div><div><span id="nearTarget">S 级 · 极限贴墙</span><div id="rampCue" hidden><strong id="curveAdvice"></strong><span id="deckMeter"></span></div></div></div>
   <span id="viewNotice" role="status" aria-live="polite" style="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden"></span>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div class="quietstrip match-only" id="quietstrip"><span id="quiettext">停稳后计分</span><div class="quietprog"><i id="quietfill"></i></div></div>
@@ -91,7 +91,7 @@
  </div>
  <div class="lobby-base">
   <button class="mission" id="trackPicker" aria-expanded="false" aria-controls="trackPanel" aria-label="切换关卡">
-    <span class="mission-seq"><b id="missionNum">01</b><small>/ ∞</small></span>
+    <span class="mission-seq"><b id="missionNum">01</b><small id="routeBadge"></small></span>
     <span class="mission-text"><small id="missionLoc">滨海驾考场</small><b id="missionName">贴墙极限</b></span>
     <span class="mission-change"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> 选关</span>
   </button>
@@ -150,15 +150,15 @@
 </section>
 <div class="scrim lobby-only" id="trackScrim" hidden></div>
 <section class="drawer track-panel lobby-only" id="trackPanel" aria-label="选择关卡" role="dialog" aria-modal="true" hidden>
- <header><div><div class="kicker">STAGE SELECT</div><h2>选择关卡</h2></div><button id="trackClose" class="icon-btn" aria-label="取消选关"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></header>
- <form id="stageSearch" autocomplete="off">
-  <button type="button" id="prevStages" class="icon-btn" aria-label="上一组关卡"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
-  <label for="stageJump">关号</label><input type="text" inputmode="numeric" id="stageJump" aria-label="输入关号" spellcheck="false" value="1"><button type="submit" id="jumpTo">跳转</button>
-  <button type="button" id="nextStages" class="icon-btn" aria-label="下一组关卡"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
- </form>
+  <header><div><div class="kicker">CAREER</div><h2 id="routeName">生涯</h2></div><button id="trackClose" class="icon-btn" aria-label="取消选关"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="stageSearch">
+   <button id="prevStages" class="icon-btn" aria-label="上一组关卡"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+   <strong id="routeStars"></strong><span id="routeReward"></span>
+   <button id="nextStages" class="icon-btn" aria-label="下一组关卡"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+  </div>
  <div id="levelSteps" class="map-list"></div>
  <div class="mission-brief"><b id="missionType"></b><p id="missionBrief"></p></div>
- <button id="trackConfirm" class="cta">选定关卡 <svg class="ico" aria-hidden="true"><use href="#i-go"/></svg></button>
+ <div class="stage-actions"><button id="toFrontier"></button><button id="trackConfirm" class="cta">选定关卡 <svg class="ico" aria-hidden="true"><use href="#i-go"/></svg></button></div>
 </section>
 <div class="scrim lobby-only" id="settingsScrim" hidden></div>
 <section id="settingsPanel" class="drawer settings-sheet lobby-only" aria-label="声控校准与设置" aria-modal="true" role="dialog" hidden>

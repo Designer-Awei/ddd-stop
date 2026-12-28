@@ -1,3 +1,5 @@
+import {newRun,observe,checkSkill} from './dist/career.mjs';
+const stars=process.argv.includes('--stars');
 import assert from 'node:assert/strict';
 import {stageIndex,stageAt,advance,stageLabel,numberOf,parseStageNumber} from './dist/courses.mjs';
 import {state,boxes,cars,corners,step,overlap,clearance,clamp} from './dist/physics.mjs';
@@ -58,6 +60,7 @@ console.log('Stable, distinct and clear at spawn:',seeds.size,'types',types.size
 // only sets direction and power. It never teleports the car or edits a pose.
 function solve(i,car,hz){
  const s=state(i,car),truck=s.level.truck;
+ const run=newRun(s.level);
  const path=s.level.path.slice().reverse(),dt=1/hz;
  s.dist=clearance(s);
  let left=path[0][0],idx=0;
@@ -66,9 +69,14 @@ function solve(i,car,hz){
   const k=path[idx][1],dir=Math.sign(k);
   const angle=Math.atan(Math.abs(k)*(truck?2.35:2.64));
   const power=clamp((angle/(truck?.52:s.car.steer)-.2)/.8,0,1);
-  const volume=s.dist>1.62?.64:s.dist>.27?.11:0;
+  const volume=stars?(s.dist>1.75?.88:s.dist>.107?.1:0):s.dist>1.62?.64:s.dist>.27?.11:0;
   step(s,dt,{gear:'R',direction:s.level.ramp&&n>hz?0:dir,volume,steerPower:power});
+  if(stars)observe(run,s);
   left-=s.v*dt;
+ }
+ if(stars){
+  assert.ok(checkSkill(run,s),run.task+' #'+s.level.id+' car '+car);
+  assert.ok(s.dist*100<=run.gold,'gold #'+s.level.id+' car '+car);
  }
  return s;
 }
@@ -81,5 +89,5 @@ for(const i of [...examples.slice(0,Math.min(count,runs)),...also]){
   else failed.push([numberOf(i),c,l.type,s.status,s.hit,...[s.x,s.h,s.t,s.dist].map(n=>n.toFixed(3))]);
  }
 }
-console.log('Driving checks:',{ok,minScore,failed:failed.length},failed.slice(0,6));
+console.log('Driving checks (stars='+stars+'):',{ok,minScore,failed:failed.length},failed.slice(0,6));
 assert.equal(failed.length,0);
